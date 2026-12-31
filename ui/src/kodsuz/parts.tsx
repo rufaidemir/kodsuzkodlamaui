@@ -1,7 +1,7 @@
 // Kartlarda ortak küçük parçalar: tutamaç, göz (değer popover'ı), kart kabuğu.
 import { useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import { COLORS, defColor, fmt, nodeById, tok, valid } from './engine.ts'
+import { COLORS, defColor, fileOf, fmt, nodeById, tok, valid } from './engine.ts'
 import { useK } from './ctx.tsx'
 import { I } from './icons.tsx'
 import type { GNode, V } from './types.ts'
@@ -70,6 +70,9 @@ export function CardShell({ n, icon, ph, runTitle, children }: ShellProps) {
   const style = { left: n.x, top: n.y, width: e.w, height: e.h, zIndex: top ? 10 : 1, '--accent': color } as CSSProperties
   return (
     <div className={'mm-card' + (s.sel === n.id || s.sels.includes(n.id) ? ' sel' : '')} style={style} onMouseDown={(ev) => st.startDrag(n.id, ev)}>
+      {s.proj && !(n.t === 'fn' && n.parent) && !(n.t === 'inst' && n.reg && !s.conns.some((c) => c.from.startsWith(n.id + '|') || c.to.startsWith(n.id + '|'))) && (
+        <span className={'mm-ftab' + (n.file ? '' : ' def')} title={'Bu kart şu dosyaya yazılır: ' + fileOf(n, s.nodes) + ' · değiştirmek için kartı sol ağaçtaki dosyaya sürükle'}><I n="file" />{fileOf(n, s.nodes)}</span>
+      )}
       {SIDES.map((sd) => <span key={sd} className={'mm-rz ' + sd} onMouseDown={(ev) => st.startResize(n.id, sd, ev)} />)}
       <div className="mm-head" title={editing ? undefined : 'Adı düzenlemek için çift tıkla'}
         onDoubleClick={(ev) => { if ((ev.target as HTMLElement).closest('.mm-x,.mm-dot')) return; setEditing(true); window.setTimeout(() => { ti.current?.focus(); ti.current?.select() }) }}>

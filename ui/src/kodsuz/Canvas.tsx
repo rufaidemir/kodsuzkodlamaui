@@ -50,14 +50,15 @@ export function Canvas() {
 
   // Python kodu: düzenlemeden 300 ms sonra sunucudan; hata olursa son kod kalır
   const sg = sig(s.nodes, s.conns)
+  const fileSig = s.nodes.map((n) => n.file ?? '').join('|')
   useEffect(() => {
     let alive = true
     const t = window.setTimeout(() => {
       const c = st.get()
-      fetchCode(c.nodes, c.conns, c.proj).then((r) => { if (alive && typeof r.code === 'string') st.set({ code: r.code }) }, () => { /* son kodu koru */ })
+      fetchCode(c.nodes, c.conns, c.proj).then((r) => { if (alive && typeof r.code === 'string') st.set({ code: r.code, codeMap: r.map ?? {}, codeFiles: r.files ?? {} }) }, () => { /* son kodu koru */ })
     }, 300)
     return () => { alive = false; window.clearTimeout(t) }
-  }, [st, sg, s.reg])
+  }, [st, sg, s.reg, fileSig])
 
   const g = { nodes: s.nodes, conns: s.conns, reg: s.reg }
   const k: K = useMemo(() => ({ s, st, g, H: layout(g), R: rects(g), run: makeRun(s) }), [s, st]) // eslint-disable-line react-hooks/exhaustive-deps

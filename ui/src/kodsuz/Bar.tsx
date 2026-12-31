@@ -1,9 +1,9 @@
 // Üst çubuk (çalıştır, tema), alt çubuk (geri al, yakınlaştır, sıfırla) ve palet.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useK } from './ctx.tsx'
 import { I } from './icons.tsx'
-import { nodeById } from './engine.ts'
+import { defColor, fileOf, nodeById } from './engine.ts'
 import { getTheme, setTheme } from './theme.ts'
 import type { Kind } from './types.ts'
 
@@ -29,6 +29,9 @@ export function TopBar() {
   )
 }
 
+const LIB_FIRST = 12    // arama yokken katalogda gösterilen öğe sayısı
+const LIB_FOUND = 60    // aramada gösterilen en çok öğe
+
 /** Üst çubuktaki düğme: sol paneli (proje dosya gezgini) açar/kapatır. */
 function ProjectBtn() {
   const { s, st } = useK()
@@ -44,9 +47,18 @@ function ProjectBtn() {
 export function ProjectPanel() {
   const { s, st } = useK()
   const [root, setRoot] = useState(s.proj?.root ?? '')
+  const [q, setQ] = useState('')   // katalog araması (kütüphane adı ya da seçili kütüphanenin öğesi)
+  const [np, setNp] = useState('')   // yeni dosya/klasör yolu
+  const npRef = useRef<HTMLInputElement>(null)
+  const [ren, setRen] = useState<string | null>(null)   // adı düzenlenen dosya
+  const [open, setOpen] = useState<Record<string, boolean>>({})   // klasör elle açıldı/kapandı (yoksa: seçili ya da tuval dosyası içeren klasör açık)
   if (!s.projMenu) return null
   const dirs = s.proj?.dirs ?? []
   const under = (d: string, p: string) => p === '' || d === p || d.startsWith(p + '/')
+  const wired = (id: number) => s.conns.some((c) => c.from.startsWith(id + '|') || c.to.startsWith(id + '|'))
+  const found = s.libItems.filter((it) => it.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const shown = q.trim() ? found.slice(0, LIB_FOUND) : found.slice(0, LIB_FIRST)
+  const libsFound = s.libs.filter((x) => x.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div className="mm-panel mm-left">
       <div className="mm-ph"><I n="folder" style={{ color: '#7048e8' }} />Proje<span className="mm-grow" />
@@ -60,34 +72,102 @@ export function ProjectPanel() {
       {s.proj && (
         <>
           <div className="mm-mg"><I n="list" /> Dosyalar</div>
-          <div className="mm-tree">
+          <form className="mm-projf" onSubmit={(e) => { e.preventDefault(); void st.newPath(np, 'file').then((ok) => { if (ok) setNp('') }) }}>
+            <input ref={npRef} value={np} placeholder="Yeni ad (ör. urun ya da model/urun)" spellCheck={false} title="Dosya için .py kendiliğinden eklenir; boşluk ve tire alt çizgi olur. Enter: dosya oluşturur" onChange={(e) => setNp(e.target.value)} />
+            <button type="submit" title="Bu adla Python dosyası oluştur"><I n="file" />Dosya</button>
+            <button type="button" title="Bu adla paket klasörü (modül) oluştur" onClick={() => void st.newPath(np, 'dir').then((ok) => { if (ok) setNp('') })}><I n="folder" />Klasör</button>
+          </form>
+          {s.fsMsg && <div className={s.fsMsg.err ? 'mm-projerr' : 'mm-hintl'}>{s.fsMsg.text}</div>}
+          <div className={'mm-tree' + (s.dragging ? ' drop' : '')}>
             {s.tree.length === 0 && <div className="mm-hintl">Bu klasörde .py dosyası yok</div>}
             {s.tree.map((d) => {
               const own = dirs.includes(d.dir); const inh = !own && dirs.some((p) => under(d.dir, p)); const depth = d.dir ? d.dir.split('/').length - 1 : 0
-              const files = own || inh ? [...new Set(s.reg.filter((c) => (c.module.includes('.') ? c.module.slice(0, c.module.lastIndexOf('.')).replace(/\./g, '/') : '') === d.dir).map((c) => c.module))] : []
+              const isOpen = open[d.dir] ?? (own || inh || d.files.some((f) => f.own))
               return (
                 <div key={d.dir}>
-                  <label className="mm-mi" style={{ paddingLeft: 8 + 14 * depth }} title={d.files + ' .py dosyası' + (inh ? ' · üst klasörle birlikte seçili' : '')}>
-                    <input type="checkbox" checked={own || inh} disabled={inh} onChange={() => void st.toggleDir(d.dir)} />
-                    <I n="folder" cls="mm-pi" /><span>{d.dir ? d.dir.split('/').pop() : '(kök)'}</span><span className="mm-grow" /><span className="mm-mg">{d.files}</span>
-                  </label>
-                  {files.map((m) => (
-                    <div key={m}>
-                      <div className="mm-mi mm-fi" style={{ paddingLeft: 30 + 14 * depth }}><I n="file" cls="mm-pi" /><span>{m.split('.').pop()}.py</span></div>
-                      {s.reg.filter((c) => c.module === m).map((c) => (
-                        <div key={c.name} className="mm-mi" style={{ paddingLeft: 48 + 14 * depth }} title={(c.doc ? c.doc + ' · ' : '') + 'tıkla: karta git · sürükle: tuvale yeni örnek'}
-                          onMouseDown={(e) => st.paletteDown(e, c.name, '#7048e8', (at) => { if (at) st.addNode('reg', undefined, c.name, undefined, at); else st.focusReg(c.name) })}>
-                          <I n="box" cls="mm-pi" style={{ color: '#7048e8' }} /><span>{c.name}</span>
+                  <div className="mm-mi" data-drop={'d:' + d.dir} style={{ paddingLeft: 8 + 14 * depth }} title={'Tıkla: aç/kapat · kartı buraya bırak: bu klasörde kendi adıyla yeni dosyaya yazılır' + (inh ? ' · üst klasörle birlikte seçili' : '')}
+                    onClick={() => setOpen((q) => ({ ...q, [d.dir]: !isOpen }))}>
+                    <input type="checkbox" checked={own || inh} disabled={inh} title="Bu klasördeki sınıfları tuvalde göster" onClick={(e) => e.stopPropagation()} onChange={() => void st.toggleDir(d.dir)} />
+                    <I n="folder" cls="mm-pi" /><span>{d.dir ? d.dir.split('/').pop() : '(kök)'}</span><span className="mm-grow" />
+                    <span className="mm-x" title="Bu klasörde yeni dosya: adı yaz, Enter" onClick={(e) => { e.stopPropagation(); setNp(d.dir ? d.dir + '/' : ''); npRef.current?.focus() }}><I n="plus" /></span>
+                    {d.dir && d.files.length === 0 && <span className="mm-x" title="Boş klasörü sil" onClick={(e) => { e.stopPropagation(); void st.removePath(d.dir, 'dir') }}><I n="trash" /></span>}
+                    <span className="mm-mg">{d.files.length}</span>
+                  </div>
+                  {isOpen && d.files.map((f) => {
+                    const path = (d.dir ? d.dir + '/' : '') + f.name; const mod = path.slice(0, -3).replace(/\//g, '.')
+                    const cards = s.nodes.filter((n) => !(n.t === 'fn' && n.parent) && !(n.t === 'inst' && n.reg && !wired(n.id)) && fileOf(n, s.nodes) === path)
+                    return (
+                      <div key={f.name}>
+                        <div className={'mm-mi mm-fi' + (f.own ? ' own' : '')} data-drop={'f:' + path} style={{ paddingLeft: 30 + 14 * depth }}
+                          title={(f.own ? 'Tuvalin ürettiği dosya · ada çift tıkla: yeniden adlandır' : 'Elle yazılmış dosya: tuvalin kodu sonuna işaretli blok olarak eklenir') + ' · kartı buraya bırak: bu dosyaya yazılır'}>
+                          <I n="file" cls="mm-pi" />
+                          {ren === path
+                            ? <input className="mm-ren" autoFocus defaultValue={f.name.slice(0, -3)} spellCheck={false} onBlur={() => setRen(null)}
+                                onKeyDown={(e) => { if (e.key === 'Escape') setRen(null); if (e.key === 'Enter') { const v = e.currentTarget.value; setRen(null); void st.renameFile(path, (d.dir ? d.dir + '/' : '') + v) } }} />
+                            : <span onDoubleClick={() => { if (f.own) setRen(path) }}>{f.name}</span>}
+                          <span className="mm-grow" />
+                          {f.own && ren !== path && <span className="mm-x" title="Yeniden adlandır (ya da ada çift tıkla)" onClick={() => setRen(path)}><I n="text" /></span>}
+                          {f.own && cards.length === 0 && <span className="mm-x" title="Boş dosyayı sil" onClick={() => void st.removePath(path, 'file')}><I n="trash" /></span>}
+                          {cards.length > 0 && <span className="mm-mg">{cards.length}</span>}
                         </div>
-                      ))}
-                    </div>
-                  ))}
+                        {(own || inh) && s.reg.filter((c) => c.module === mod).map((c) => (
+                          <div key={c.name} className="mm-mi" style={{ paddingLeft: 48 + 14 * depth }} title={(c.doc ? c.doc + ' · ' : '') + 'koddaki sınıf · tıkla: karta git · sürükle: tuvale yeni örnek'}
+                            onMouseDown={(e) => st.paletteDown(e, c.name, '#7048e8', (at) => { if (at) st.addNode('reg', undefined, c.name, undefined, at); else st.focusReg(c.name) })}>
+                            <I n="box" cls="mm-pi" style={{ color: '#7048e8' }} /><span>{c.name}</span>
+                          </div>
+                        ))}
+                        {cards.map((n) => (
+                          <div key={n.id} className="mm-mi" style={{ paddingLeft: 48 + 14 * depth }} title="Tuvaldeki kart · tıkla: karta git" onClick={() => st.focusNode(n.id)}>
+                            <I n={n.t === 'cls' || n.t === 'inst' ? 'box' : n.t === 'fn' ? 'bolt' : 'sl'} cls="mm-pi" style={{ color: defColor(n) }} /><span>{n.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })}
                 </div>
               )
             })}
           </div>
-          <div className="mm-hintl">Tuval bu klasöre otomatik yazılır: kodsuz_tasarim.json + .py</div>
+          {s.fileWarn.map((w) => <div key={w} className="mm-projerr">{w}</div>)}
+          <div className="mm-hintl">Kartı bir dosyaya ya da klasöre sürükle: oraya yazılır. Atanmamış kartlar kodsuz_tasarim.py dosyasına gider.</div>
           <div className="mm-mi" title="Projeyi bırak; tarayıcıdaki tuvale dön" onClick={() => void st.setProject('')}><I n="x" cls="mm-pi" /><span>Projeyi kapat</span></div>
+        </>
+      )}
+      <div className="mm-mg"><I n="bolt" /> Kütüphaneler<span className="mm-grow" />
+        {s.py && <span title={'Kod bu Python ile çalışır: ' + s.py.path}>{s.py.own ? 'proje ortamı' : 'sunucu ortamı'}</span>}</div>
+      {!s.lib ? (
+        <>
+          <form className="mm-projf" onSubmit={(e) => { e.preventDefault(); void st.pickLib(q); setQ('') }}>
+            <input value={q} placeholder={s.libs.length + ' kütüphane içinde ara (ya da torch.nn yaz)'} spellCheck={false} title="Bu ortamda kurulu kütüphaneler; alt modül adı yazıp Enter'a basılabilir" onChange={(e) => setQ(e.target.value)} />
+          </form>
+          {s.libErr && <div className="mm-projerr">{s.libErr}</div>}
+          <div className="mm-tree">
+            {libsFound.map((x) => (
+              <div key={x} className="mm-mi" title={x + ' fonksiyonlarını göster'} onClick={() => { void st.pickLib(x); setQ('') }}><I n="box" cls="mm-pi" style={{ color: '#2f9e44' }} /><span>{x}</span></div>
+            ))}
+            {s.libs.length > 0 && libsFound.length === 0 && <div className="mm-hintl">Kurulu değil; alt modülse Enter'a bas</div>}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="mm-mi" title="Kütüphane listesine dön" onClick={() => { void st.pickLib(''); setQ('') }}><I n="arrow" cls="mm-pi" /><b>{s.lib}</b></div>
+          {!s.libBusy && !s.libErr && (
+            <div className="mm-projf"><input value={q} placeholder={s.libItems.length + ' öğe içinde ara'} spellCheck={false} onChange={(e) => setQ(e.target.value)} /></div>
+          )}
+          {s.libBusy && <div className="mm-hintl">Yükleniyor…</div>}
+          {s.libErr && <div className="mm-projerr">{s.libErr}</div>}
+          {!s.libBusy && (
+            <div className="mm-tree">
+              {shown.map((it) => (
+                <div key={it.name} className="mm-mi" title={it.sig + (it.doc ? '\n' + it.doc : '') + '\n\ntıkla ya da tuvale sürükle-bırak'}
+                  onMouseDown={(e) => st.paletteDown(e, it.name, '#2f9e44', (at) => st.addLib(it, at))}>
+                  <I n={it.kind === 'cls' ? 'box' : 'bolt'} cls="mm-pi" style={{ color: '#2f9e44' }} /><span>{it.name}</span><span className="mm-grow" /><span className="mm-mg">{it.params.length || ''}</span>
+                </div>
+              ))}
+              {found.length > shown.length && <div className="mm-hintl">+{found.length - shown.length} öğe daha · arama kutusuyla bul</div>}
+              {found.length === 0 && !s.libErr && <div className="mm-hintl">Eşleşen öğe yok</div>}
+            </div>
+          )}
         </>
       )}
     </div>

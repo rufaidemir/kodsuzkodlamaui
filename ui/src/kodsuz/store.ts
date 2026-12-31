@@ -1,11 +1,11 @@
 // Durum + geri al/yinele + kalıcılık + etkileşimler (sürükle, boyutlandır, kablola, sırala, çalıştır).
 import type { MouseEvent as RMouseEvent } from 'react'
-import { fetchDesign, fetchLine, fetchRegistry, fetchRun, fetchTree, saveDesign } from './api.ts'
+import { fetchDesign, fetchLib, fetchLibs, fetchLine, fetchRegistry, fetchRun, fetchTree, fsOp, saveDesign } from './api.ts'
 import {
-  clsInfo, eff, idfn, isFn, layout, lineLayout, minH, minW, nodeById, nodeKey, rects, reorderForConn, sig, tok, upstream, valid, type G,
+  clsInfo, DEFAULT_FILE, eff, idfn, isFn, layout, lineLayout, minH, minW, nodeById, nodeKey, rects, reorderForConn, sig, tok, upstream, valid, type G,
 } from './engine.ts'
 import { defaults, scenarioSiparis, type Graph } from './scenarios.ts'
-import type { ClsNode, Conn, FnNode, GNode, InpNode, InstNode, LineRunState, Proj, Ran, RegClass, Snap, TreeDir, ViewT } from './types.ts'
+import type { ClsNode, CodeView, Conn, FnNode, GNode, InpNode, InstNode, LibItem, LineRunState, Proj, Ran, RegClass, Snap, TreeDir, ViewT } from './types.ts'
 
 export interface State {
   nid: number; sel: number | null; pend: string | null; colorFor: number | null
@@ -13,10 +13,14 @@ export interface State {
   rst: boolean; menuFor: number | null; wireSel: number | null; lineRun: LineRunState | null
   toast: string | null; ran: Ran | null; running: boolean; runErr: string | null
   wd: { from: string; x: number; y: number } | null; eyeFor: string | null
-  code: string; reg: RegClass[]; regMenu: boolean
+  code: string; codeMap: Record<string, [number, number][]>; codeFiles: Record<string, CodeView>; reg: RegClass[]; regMenu: boolean
   proj: Proj | null; tree: TreeDir[]; projMenu: boolean; projErr: string | null
+  py: { path: string; own: boolean } | null   // kodun çalıştığı Python (own: projenin kendi sanal ortamı)
+  libs: string[]; lib: string; libItems: LibItem[]; libBusy: boolean; libErr: string | null   // kütüphane kataloğu
   sels: number[]; box: { x: number; y: number; w: number; h: number } | null   // çoklu seçim + sürüklenen seçim dikdörtgeni (dünya koordinatı)
   ghost: { x: number; y: number; text: string; color: string } | null         // paletten sürüklenen öğe (ekran koordinatı)
+  fsMsg: { text: string; err: boolean } | null   // son dosya işleminin sonucu (ağacın üstünde gösterilir)
+  dragging: boolean; fileWarn: string[]   // kart sürükleniyor (ağaçtaki bırakma hedefleri vurgulanır); son kayıttaki dosya uyarıları
 }
 interface MutRes { conns?: Conn[]; sel?: number | null }
 type Patch = Partial<State> | null | undefined | void
@@ -36,6 +40,7 @@ export class Store {
   private saveT: number | undefined
   private toastT: number | undefined
   private saved: { nodes: GNode[]; conns: Conn[]; view: ViewT; nid: number }
+  private lastFiles = ''   // son kayıtta yazılan dosyalar (değişince ağaç yenilenir)
   private proj0: Proj | null = null   // açılıştaki proje (depolama anahtarı buna bağlı; proje değişince sayfa yenilenir)
 
   constructor(scenario: string) {
@@ -57,7 +62,7 @@ export class Store {
     this.state = {
       nid, sel, pend: null, colorFor: null, nodes, conns, past: [], future: [], view,
       rst: false, menuFor: null, wireSel: null, lineRun: null, toast: null, ran: null, running: false, runErr: null,
-      wd: null, eyeFor: null, code: '', reg: [], regMenu: false, proj, tree: [], projMenu: true, projErr: null, sels: [], box: null, ghost: null,
+      wd: null, eyeFor: null, code: '', codeMap: {}, codeFiles: {}, reg: [], regMenu: false, proj, tree: [], projMenu: true, projErr: null, py: null, libs: [], lib: '', libItems: [], libBusy: false, libErr: null, sels: [], box: null, ghost: null, dragging: false, fileWarn: [], fsMsg: null,
     }
     this.saved = { nodes, conns, view, nid }
   }
@@ -101,13 +106,86 @@ export class Store {
         this.set({ nodes: d.nodes, conns: d.conns, nid: d.nid || this.state.nid, view: d.view && d.view.k ? d.view : this.state.view, proj: { root: p.root, dirs: d.dirs ?? p.dirs }, past: [], future: [] })
       }
     }
+    void fetchLibs(p ? p.root : null).then((r) => { if (r.ok) this.set({ libs: r.libs, py: { path: r.python, own: r.own_python } }); else this.set({ libErr: r.msg }) })   // proje yoksa sunucunun ortamı
     await this.loadRegistry()
+  }
+  /** Katalogda gösterilecek kütüphaneyi seç (ör. numpy, torch.nn): öğeleri projenin Python'undan okunur. */
+  async pickLib(lib: string): Promise<void> {
+    const p = this.state.proj; lib = lib.trim()
+    if (!lib) { this.set({ lib: '', libItems: [], libErr: null }); return }
+    this.set({ lib, libBusy: true, libErr: null })
+    const r = await fetchLib(p ? p.root : null, lib)
+    if (this.state.lib !== lib) return
+    this.set(r.ok ? { libItems: r.items, libBusy: false } : { libItems: [], libBusy: false, libErr: r.msg })
+  }
+  /** Kütüphane öğesini tuvale fonksiyon kartı olarak ekle: zorunlu parametreler giriş olur, gövde `import` + çağrıdır (sonra düzenlenebilir). */
+  addLib(it: LibItem, at?: { x: number; y: number }): void {
+    const s = this.state; const id = s.nid; const lib = s.lib
+    const params = it.params.map((name, i) => ({ id: id + 2 + i, name, type: '*' }))
+    const v = s.view; const k = s.nodes.length % 6
+    const pos = at ? { x: at.x - 24, y: at.y - 18 } : { x: (this.leftPad() + 480 - v.x) / v.k + 36 * k, y: (70 - v.y) / v.k + 36 * k }
+    const n: FnNode = {
+      id, t: 'fn', ...pos, name: it.name, type: '*', params,
+      lines: [{ id: id + 1, text: 'import ' + lib }, { id: id + 2 + params.length, text: 'return ' + lib + '.' + it.name + '(' + it.params.join(', ') + ')' }],
+    }
+    this.lastTag = null
+    this.set({ nodes: s.nodes.concat([n]), nid: id + params.length + 4, sel: id, sels: [], past: s.past.slice(-99).concat([{ nodes: s.nodes, conns: s.conns }]), future: [] })
+    if (at) this.adopt(id)
   }
   /** Tuvali projeye yaz (kodsuz_tasarim.json + .py); senaryo tuvalleri yazılmaz. */
   private saveProject(): void {
     const s = this.state
     if (!s.proj || this.scenario) return
-    void saveDesign(s.proj, { nodes: s.nodes, conns: s.conns, nid: s.nid, view: s.view }).then((r) => { if (!r.ok) this.toast('Projeye yazılamadı: ' + r.msg) })
+    void saveDesign(s.proj, { nodes: s.nodes, conns: s.conns, nid: s.nid, view: s.view }).then((r) => {
+      if (!r.ok) { this.toast('Projeye yazılamadı: ' + r.msg); return }
+      const files = JSON.stringify(r.files)
+      if (files !== this.lastFiles) { this.lastFiles = files; void this.loadTree() }   // yeni/boşalan dosya: ağaç güncellensin
+      if (r.warnings.join() !== this.state.fileWarn.join()) this.set({ fileWarn: r.warnings })
+    })
+  }
+  async loadTree(): Promise<void> {
+    const p = this.state.proj; if (!p) return
+    const t = await fetchTree(p.root); if (t.ok) this.set({ tree: t.dirs })
+  }
+  /** Ağaçtan yeni dosya ya da paket klasörü; ad sunucuda modül adına çevrilir (boşluk → alt çizgi, dosyaya .py). */
+  async newPath(path: string, kind: 'file' | 'dir'): Promise<boolean> {
+    const p = this.state.proj; if (!p || !path.trim()) return false
+    const r = await fsOp('', { root: p.root, path, kind })
+    this.set({ fsMsg: r.ok ? { text: 'Oluşturuldu: ' + r.path, err: false } : { text: r.msg, err: true } })
+    if (r.ok) await this.loadTree()
+    return r.ok
+  }
+  /** Tuvalin dosyasını yeniden adlandır: dosya diskte taşınır, o dosyaya yazılan kartlar yeni yola bağlanır. */
+  async renameFile(path: string, to: string): Promise<void> {
+    const p = this.state.proj; if (!p || !to.trim()) return
+    const r = await fsOp('/rename', { root: p.root, path, to })
+    if (!r.ok) { this.set({ fsMsg: { text: r.msg, err: true } }); return }
+    const np = r.path as string
+    this.set({ fsMsg: { text: path + ' → ' + np, err: false } })
+    this.mut((ns) => { ns.forEach((n) => { if (n.file === path) n.file = np }) })
+    await this.loadTree()
+  }
+  /** Boş tuval dosyasını ya da boş paket klasörünü sil (doluysa sunucu reddeder). */
+  async removePath(path: string, kind: 'file' | 'dir'): Promise<void> {
+    const p = this.state.proj; if (!p) return
+    const r = await fsOp('/delete', { root: p.root, path, kind })
+    this.set({ fsMsg: r.ok ? { text: 'Silindi: ' + path, err: false } : { text: r.msg, err: true } })
+    if (r.ok) await this.loadTree()
+  }
+  /** Kartları dosyaya ata. Hedef `f:<yol>` dosya ya da `d:<klasör>` (her kart o klasörde kendi adıyla yeni dosyaya gider). Metot sınıfıyla birlikte gider. */
+  assignFile(ids: number[], drop: string): void {
+    const dir = drop.startsWith('d:'); const target = drop.slice(2)
+    this.mut((ns) => {
+      const done = new Set<number>()
+      ids.forEach((id) => {
+        let n = nodeById(ns, id); if (!n) return
+        if (n.t === 'fn' && n.parent) n = nodeById(ns, n.parent) ?? n
+        if (done.has(n.id)) return
+        done.add(n.id)
+        const file = dir ? (target ? target + '/' : '') + idfn(n.name).toLowerCase() + '.py' : target
+        if (file === DEFAULT_FILE) delete n.file; else n.file = file
+      })
+    })
   }
   /** Proje klasörünü seç (boş = projesiz). Tuval projeye ait olduğundan sayfa yenilenir. */
   async setProject(root: string): Promise<void> {
@@ -175,7 +253,12 @@ export class Store {
   leftPad(): number { return this.state.projMenu ? LEFT_W : 0 }
   /** Hazır sınıfın tuvaldeki ilk kartını seç ve görünümün ortasına getir. */
   focusReg(name: string): void {
-    const s = this.state; const n = s.nodes.find((m) => m.t === 'inst' && m.reg === name); if (!n) { this.toast('Tuvalde kartı yok: sürükleyip bırak'); return }
+    const n = this.state.nodes.find((m) => m.t === 'inst' && m.reg === name); if (!n) { this.toast('Tuvalde kartı yok: sürükleyip bırak'); return }
+    this.focusNode(n.id)
+  }
+  /** Kartı seç ve görünümün ortasına getir. */
+  focusNode(id: number): void {
+    const s = this.state; const n = nodeById(s.nodes, id); if (!n) return
     const r = rects(this.g)[n.id]; const sz = this.fieldSize(); const lp = this.leftPad(); const k = s.view.k
     this.set({ sel: n.id, sels: [], view: { k, x: lp + (sz.w - lp - 372) / 2 - (r.x + r.w / 2) * k, y: sz.h / 2 - (r.y + Math.min(r.h, 300) / 2) * k } })
   }
@@ -345,10 +428,17 @@ export class Store {
     let pushed = false
     const mv = (ev: MouseEvent) => {
       if (!pushed) { pushed = true; this.snap() }
-      this.set((s) => ({ nodes: s.nodes.map((m) => (o[m.id] ? { ...m, x: o[m.id].x + (ev.clientX - sx) / sc, y: o[m.id].y + (ev.clientY - sy) / sc } : m)) }))
+      this.set((s) => ({ dragging: true, nodes: s.nodes.map((m) => (o[m.id] ? { ...m, x: o[m.id].x + (ev.clientX - sx) / sc, y: o[m.id].y + (ev.clientY - sy) / sc } : m)) }))
     }
-    const up = () => {
+    const up = (ev: MouseEvent) => {
       window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up)
+      const drop = pushed ? (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop]') as HTMLElement | null)?.dataset.drop : undefined
+      if (pushed) this.set({ dragging: false })
+      if (drop) {   // dosya ağacına bırakıldı: kart yerinde kalır, dosyası değişir (sürüklemenin geri alma adımı atamayla birleşir)
+        this.set((s) => ({ nodes: s.nodes.map((m) => (o[m.id] ? { ...m, x: o[m.id].x, y: o[m.id].y } : m)), past: s.past.slice(0, -1) }))
+        this.assignFile(ids, drop)
+        return
+      }
       if (!group) this.adopt(id)
     }
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)

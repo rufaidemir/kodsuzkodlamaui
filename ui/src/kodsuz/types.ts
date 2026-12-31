@@ -4,7 +4,8 @@ export type Kind = 'text' | 'int' | 'float' | 'list'
 
 export interface Param { id: number; name: string; type: string; def?: string }
 
-interface BaseNode { id: number; x: number; y: number; w?: number; h?: number; name: string; color?: string }
+/** `file`: kartın yazılacağı dosya (proje köküne göre .py yolu); yoksa varsayılan dosya. Metot, sınıfının dosyasına gider. */
+interface BaseNode { id: number; x: number; y: number; w?: number; h?: number; name: string; color?: string; file?: string }
 
 export interface InpNode extends BaseNode { t: 'inp'; kind: Kind; value: string }
 export interface ClsNode extends BaseNode { t: 'cls'; inputs: Param[]; props: Param[] }
@@ -31,7 +32,10 @@ export interface RegClass {
 
 /** Seçili proje: `root` klasörü, yalnız `dirs` (köke göre) taranır. */
 export interface Proj { root: string; dirs: string[] }
-export interface TreeDir { dir: string; files: number }
+/** Dosya ağacı klasörü; `own`: dosyayı tuval üretmiş (elle yazılmış dosyada tuvalin kodu sondaki blokta durur). */
+export interface TreeDir { dir: string; files: { name: string; own: boolean }[] }
+/** Kütüphane kataloğu öğesi: `params` zorunlu parametre adları (kartın girişleri), `sig` tam imza. */
+export interface LibItem { name: string; kind: 'fn' | 'cls'; params: string[]; sig: string; doc: string }
 export interface Design { nodes: GNode[]; conns: Conn[]; nid: number; view: ViewT; dirs?: string[] }
 
 // ---- değer kodlaması V ----
@@ -51,7 +55,9 @@ export interface RunOk {
   values: Record<string, V>; fns: Record<string, FnRec>; objs: Record<string, V>; errs: RunErr[]; stdout?: string
 }
 export interface Fail { ok: false; msg: string }
-export interface CodeRes { code: string }
+export interface CodeView { code: string; map: Record<string, [number, number][]> }
+/** `files`: proje seçiliyken her dosyanın yazılacak tam metni ve kendi satır haritası. */
+export interface CodeRes { code: string; map?: Record<string, [number, number][]>; files?: Record<string, CodeView> }   // map: düğüm kimliği -> kod satır aralıkları (1 tabanlı)
 export type LineResp = { ok: true; val: V } | Fail
 
 // ---- yerleşim ----

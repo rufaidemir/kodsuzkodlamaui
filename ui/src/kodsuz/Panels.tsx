@@ -1,7 +1,8 @@
 // Sağ paneller: Python kodu (sunucudan) ve Sonuç (değerler + hatalar).
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { errText } from './FnCard.tsx'
-import { fmt, isCls, isFn, isInp, isInst, nodeById, nodeKey } from './engine.ts'
+import { defColor, fileOf, fmt, isCls, isFn, isInp, isInst, nodeById, nodeKey } from './engine.ts'
 import { useK } from './ctx.tsx'
 import type { K } from './ctx.tsx'
 import { I } from './icons.tsx'
@@ -43,13 +44,83 @@ function buildRows(k: K): Row[] {
   return rows
 }
 
+// Python satırını renklendirme parçalarına ayırır (yorum, metin, anahtar sözcük, sayı); yalnız görünüm içindir.
+const TOK = /(#.*$)|((?:[fFrRbB]{1,2})?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))|\b(def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|pass|with|try|except|finally|raise|lambda|yield|break|continue|None|True|False)\b|\b(self)\b|\b(\d+(?:\.\d+)?)\b/g
+function paint(line: string): ReactNode[] {
+  const out: ReactNode[] = []; let last = 0; let prev = ''
+  for (const m of line.matchAll(TOK)) {
+    const i = m.index
+    if (i > last) out.push(line.slice(last, i))
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : m[4] ? 'v' : 'n'
+    out.push(<span key={i} className={cls}>{m[0]}</span>)
+    last = i + m[0].length; prev = m[3] ?? ''
+    if (prev === 'def' || prev === 'class') {   // tanımlanan ad
+      const nm = /^(\s+)([A-Za-z_]\w*)/.exec(line.slice(last))
+      if (nm) { out.push(nm[1], <span key={'d' + i} className="d">{nm[2]}</span>); last += nm[0].length }
+    }
+  }
+  if (last < line.length) out.push(line.slice(last))
+  return out
+}
+
+const CODE_KEY = 'dimag:kodsuz:code'   // kod paneli açık/kapalı (kişisel tercih)
+const VIEW_KEY = 'dimag:kodsuz:codeview'   // kod paneli: 'all' tek program | 'file' dosya dosya
+
+/** Kod paneli: satır numaralı, renklendirilmiş Python; seçili kart(lar)ın satırları kartın rengiyle vurgulanır ve görünür alana kaydırılır. */
 export function CodePanel() {
   const { s } = useK()
+  const box = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(() => { try { return window.localStorage.getItem(CODE_KEY) !== '0' } catch { return true } })
+  const toggle = () => { const o = !open; setOpen(o); try { window.localStorage.setItem(CODE_KEY, o ? '1' : '0') } catch { /* depolama kapalı */ } }
+  const [fileMode, setFileMode] = useState(() => { try { return window.localStorage.getItem(VIEW_KEY) === 'file' } catch { return false } })
+  const setMode = (f: boolean) => { setFileMode(f); try { window.localStorage.setItem(VIEW_KEY, f ? 'file' : 'all') } catch { /* depolama kapalı */ } }
+  const [file, setFile] = useState('')   // dosya görünümünde gösterilen dosya; kart seçilince onun dosyasına geçer
+  const selIds = s.sels.length ? s.sels : s.sel !== null ? [s.sel] : []
+  const names = Object.keys(s.codeFiles)
+  const selNode = nodeById(s.nodes, selIds[0] ?? null)
+  const selFile = selNode ? fileOf(selNode, s.nodes) : ''
+  useEffect(() => { if (selFile) setFile(selFile) }, [selFile])
+  const byFile = fileMode && names.length > 0
+  const cur = byFile ? (s.codeFiles[file] ? file : names[0]) : ''
+  const view = byFile ? s.codeFiles[cur] : { code: s.code, map: s.codeMap }
+  const lines = (view.code || '# sınıf, fonksiyon ya da girdi ekle').replace(/\n$/, '').split('\n')
+  const hl: Record<number, string> = {}   // kod satırı -> vurgu rengi
+  selIds.forEach((id) => {
+    const n = nodeById(s.nodes, id); if (!n) return
+    ;(view.map[id] ?? []).forEach(([a, b]) => { for (let i = a; i <= b; i++) if (!hl[i]) hl[i] = defColor(n) })
+  })
+  const first = Math.min(...Object.keys(hl).map(Number))
+  const key = selIds.join(',') + '@' + cur + '@' + (Number.isFinite(first) ? first : '')
+  useEffect(() => {
+    box.current?.querySelector('.hl')?.scrollIntoView({ block: 'nearest' })
+  }, [key])
   return (
-    <div className="mm-panel mm-codep">
-      <div className="mm-ph"><I n="code" style={{ color: '#4c6ef5' }} />Kod<span className="mm-grow" />
-        <span style={{ fontSize: '.64rem', fontWeight: 500, color: 'var(--bs-secondary-color)' }}>Python · canlı</span></div>
-      <pre className="mm-code">{s.code || '# sınıf, fonksiyon ya da girdi ekle'}</pre>
+    <div className={'mm-panel mm-codep' + (open ? '' : ' closed')}>
+      <div className="mm-ph" style={{ cursor: 'pointer' }} title={open ? 'Kodu gizle' : 'Kodu göster'} onClick={toggle}><I n="code" style={{ color: '#4c6ef5' }} />Kod<span className="mm-grow" />
+        {names.length > 0 ? (
+          <span className="mm-seg" onClick={(e) => e.stopPropagation()}>
+            <span className={fileMode ? '' : 'on'} title="Tuvalin tamamı tek program olarak (▶ Çalıştır bunu koşar)" onClick={() => setMode(false)}><I n="list" />Program</span>
+            <span className={fileMode ? 'on' : ''} title="Projeye yazılan dosya; kart seçince onun dosyası gösterilir" onClick={() => setMode(true)}><I n="file" />Dosya</span>
+          </span>
+        ) : <span style={{ fontSize: '.64rem', fontWeight: 500, color: 'var(--bs-secondary-color)' }}>Python · canlı</span>}
+        <I n="chev" style={{ transform: open ? undefined : 'rotate(-90deg)' }} /></div>
+      {byFile && open && (
+        <select className="mm-fsel" value={cur} title="Gösterilen dosya" onChange={(e) => setFile(e.target.value)}>
+          {names.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+      )}
+      <div className="mm-code" ref={box} hidden={!open}>
+        <div className="mm-cl-w">
+          {lines.map((l, i) => {
+            const c = hl[i + 1]; const edge = c ? (hl[i] ? '' : ' t') + (hl[i + 2] ? '' : ' b') : ''
+            return (
+              <div key={i} className={'mm-cl' + (c ? ' hl' + edge : '')} style={c ? ({ '--accent': c } as CSSProperties) : undefined}>
+                <span className="mm-ln">{i + 1}</span><span className="mm-ct">{paint(l)}{'\n'}</span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }

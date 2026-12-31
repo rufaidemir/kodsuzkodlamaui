@@ -139,12 +139,30 @@ def _class_entry(cls: ast.ClassDef, module: str) -> dict:
     return {"name": cls.name, "module": module, "doc": doc, "inputs": inputs, "props": props, "methods": methods}
 
 
-DESIGN_NAME = "kodsuz_tasarim"   # tuvalin projeye yazdığı dosyalar: <ad>.json (grafik) + <ad>.py (üretilen kod); taramaya girmez
+DESIGN_NAME = "kodsuz_tasarim"            # tuvalin grafiği: <kök>/<ad>.json
+DEFAULT_FILE = DESIGN_NAME + ".py"        # dosyası seçilmemiş kartların yazıldığı dosya
+OWN_MARK = "# kodsuz: bu dosyayı tuval üretir; elle düzenleme (her kayıtta yeniden yazılır)"
+BLOCK_BEGIN = "# >>> kodsuz: tuvalin ürettiği blok; elle düzenleme (her kayıtta yeniden yazılır)"
+BLOCK_END = "# <<< kodsuz"
+
+
+def strip_block(text: str) -> str:
+    """Elle yazılmış dosyadan tuvalin bloğunu (BLOCK_BEGIN … BLOCK_END) çıkarır; geriye kullanıcının kodu kalır."""
+    a = text.find(BLOCK_BEGIN)
+    if a < 0:
+        return text
+    b = text.find(BLOCK_END, a)
+    return text[:a] + (text[b + len(BLOCK_END):].lstrip("\n") if b >= 0 else "")
 
 
 def _skip_dir(path: str, name: str) -> bool:
     """Taranmayan klasör: gizli/özel adlı, node_modules ya da sanal ortam (pyvenv.cfg)."""
     return name.startswith((".", "_")) or name == "node_modules" or os.path.exists(os.path.join(path, "pyvenv.cfg"))
+
+
+def _is_module(f: str) -> bool:
+    """İçe aktarılabilir, kullanıcıya gösterilen modül dosyası (özel adlı `_x.py`, `__init__.py` değil)."""
+    return f.endswith(".py") and not f.startswith("_") and f[:-3].isidentifier()
 
 
 def _py_files(root: str, dirs: List[str]) -> List[Tuple[str, str]]:
@@ -162,21 +180,31 @@ def _py_files(root: str, dirs: List[str]) -> List[Tuple[str, str]]:
             if not all(x.isidentifier() for x in parts):   # modül yolu olamaz
                 continue
             for f in sorted(files):
-                if f.endswith(".py") and not f.startswith("_") and f[:-3].isidentifier() and f[:-3] != DESIGN_NAME:
+                if _is_module(f):
                     out[os.path.join(cur, f)] = ".".join(parts + [f[:-3]])
     return sorted(out.items())
 
 
+def _owned(path: str) -> bool:
+    """Dosyayı tuval mi üretmiş (ilk satırı OWN_MARK)?"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.readline().rstrip("\n") == OWN_MARK
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def project_tree(root: str) -> List[dict]:
-    """Proje kökünde, içinde doğrudan .py bulunan klasörler (seçim listesi): [{dir, files}]. Kökün kendisi dir=''."""
+    """Proje dosya ağacı: içinde .py bulunan klasörler ve modül dosyaları: [{dir, files:[{name, own}]}]. Kökün kendisi dir=''.
+    own: dosyayı tuval üretmiş (kartlar oraya yazılır); diğerleri elle yazılmış dosyalardır."""
     root = os.path.abspath(root)
     out = []
     for cur, subs, files in os.walk(root):
         subs[:] = sorted(x for x in subs if not _skip_dir(os.path.join(cur, x), x))
-        n = sum(1 for f in files if f.endswith(".py") and not f.startswith("_") and f[:-3] != DESIGN_NAME)
-        if n:
+        if any(f.endswith(".py") for f in files):   # yalnız __init__.py içeren (yeni açılmış) paket de listelenir
             rel = os.path.relpath(cur, root)
-            out.append({"dir": "" if rel == "." else rel.replace(os.sep, "/"), "files": n})
+            out.append({"dir": "" if rel == "." else rel.replace(os.sep, "/"),
+                        "files": [{"name": f, "own": _owned(os.path.join(cur, f))} for f in sorted(files, key=str.lower) if _is_module(f)]})
     return out
 
 
@@ -191,7 +219,10 @@ def registry(root: Optional[str] = None, dirs: Optional[List[str]] = None) -> Li
     classes = []
     for f, module in files:
         try:
-            tree = ast.parse(open(f, encoding="utf-8").read())
+            text = open(f, encoding="utf-8").read()
+            if text.startswith(OWN_MARK):   # tuvalin ürettiği dosya: sınıfları zaten tuvalde kart olarak var
+                continue
+            tree = ast.parse(strip_block(text))
         except (SyntaxError, UnicodeDecodeError):
             continue
         for n in tree.body:
@@ -284,6 +315,29 @@ class Gen:
     line_src: Dict[Tuple[int, int], Tuple[int, str]] = field(default_factory=dict)   # (fn, satır kimliği) -> (dizin 1 tabanlı, kaynak metin)
     fn_range: Dict[int, Tuple[int, int]] = field(default_factory=dict)   # fn kimliği -> (ilk kod satırı, son kod satırı)
     ordered: List[Unit] = field(default_factory=list)
+    inp_line: Dict[int, int] = field(default_factory=dict)              # girdi düğümü -> üst bilgideki kod satırı
+    cls_range: Dict[int, Tuple[int, int]] = field(default_factory=dict)  # sınıf düğümü -> (class satırı, son satır)
+
+    def node_lines(self) -> Dict[int, List[Tuple[int, int]]]:
+        """Düğüm kimliği -> gösterilen koddaki (display) 1 tabanlı satır aralıkları: arayüz seçili kartın kodunu bununla vurgular."""
+        out: Dict[int, List[Tuple[int, int]]] = {}
+        for nid, ln in self.inp_line.items():
+            out.setdefault(nid, []).append((ln, ln))
+        for nid, r in self.cls_range.items():
+            out.setdefault(nid, []).append(r)
+        for ln, fid in self.fdefs.items():
+            out.setdefault(fid, []).append((ln, ln))
+        for fid, (a, b) in self.fn_range.items():
+            if b >= a:
+                out.setdefault(fid, []).append((a, b))
+        ln = self.defs_end
+        for u in self.ordered:
+            if u.shadow:
+                continue
+            n = u.stmt.count("\n") + 1
+            out.setdefault(u.node, []).append((ln + 1, ln + n))
+            ln += n
+        return out
 
     def display(self) -> str:
         body = self.header + self.defs + [u.stmt for u in self.ordered if not u.shadow]
@@ -382,8 +436,10 @@ def generate(g: Graph, scope: Optional[Set[int]] = None, run: bool = False, forc
         gen.header.append("from __future__ import annotations")
     for mod in sorted(imports):
         gen.header.append(f"from {mod} import {', '.join(sorted(imports[mod]))}")
-    inp_lines = [f"{idf(n['name'])} = {lit(n['kind'], n.get('value'))}" for n in nodes if n["t"] == "inp"]
-    gen.header.extend(inp_lines)
+    for n in nodes:
+        if n["t"] == "inp":
+            gen.header.append(f"{idf(n['name'])} = {lit(n['kind'], n.get('value'))}")
+            gen.inp_line[n["id"]] = len(gen.header)
     if gen.header:
         gen.header.append("")
 
@@ -468,6 +524,7 @@ def generate(g: Graph, scope: Optional[Set[int]] = None, run: bool = False, forc
 
     for c in cls_list:
         gen.defs.append(f"class {idf(c['name'])}:")
+        cls_line = gen.defs_end
         ins = [p for p in c["inputs"] if not has_def(p)] + [p for p in c["inputs"] if has_def(p)]
         sp = ", ".join(idf(p["name"]) + (": " + annot(p["type"]) if annot(p["type"]) else "") + (f" = {lit(p['type'] if p['type'] in PY_TYPES else 'text', p['def'])}" if has_def(p) else "") for p in ins)
         gen.defs.append(f"    def __init__(self{', ' + sp if sp else ''}):")
@@ -494,6 +551,7 @@ def generate(g: Graph, scope: Optional[Set[int]] = None, run: bool = False, forc
             gen.fn_range[f["id"]] = (gen.defs_end + 1, 0)
             emit_body(f, "        ")
             gen.fn_range[f["id"]] = (gen.fn_range[f["id"]][0], gen.defs_end)
+        gen.cls_range[c["id"]] = (cls_line, gen.defs_end)
         gen.defs.append("")
         gen.defs.append("")
     for f in nodes:

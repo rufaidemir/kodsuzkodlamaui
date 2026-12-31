@@ -2,3 +2,8 @@ fastapi
 uvicorn
 pytest
 httpx
+
+# Kutuphane katalogu (proje secili degilken kod sunucunun ortaminda calisir)
+numpy
+pandas
+torch

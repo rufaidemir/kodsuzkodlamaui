@@ -243,7 +243,7 @@ export function upstream(root: number, nodes: GNode[], conns: Conn[]): Record<nu
 
 /** Çalıştırma sonucunun hâlâ geçerli olup olmadığını anlamak için konum/boyut/renk dışı imza. */
 export function sig(nodes: GNode[], conns: Conn[]): string {
-  return JSON.stringify(nodes.map((n) => { const r: Record<string, unknown> = { ...n }; delete r.x; delete r.y; delete r.w; delete r.h; delete r.color; delete r.open; return r })) + JSON.stringify(conns)
+  return JSON.stringify(nodes.map((n) => { const r: Record<string, unknown> = { ...n }; delete r.x; delete r.y; delete r.w; delete r.h; delete r.color; delete r.open; delete r.file; return r })) + JSON.stringify(conns)
 }
 
 export function keyName(key: string, g: G): string {
@@ -343,4 +343,11 @@ export function typeName(v: V | undefined): string {
   if (v.$o !== undefined) return v.$o
   if (v.$x !== undefined) return v.$x
   return 'object'
+}
+
+export const DEFAULT_FILE = 'kodsuz_tasarim.py'   // dosyası seçilmemiş kartların yazıldığı dosya (sunucudaki DEFAULT_FILE ile aynı)
+/** Kartın yazılacağı dosya; metot ve `__init__` sınıfının dosyasına gider. */
+export function fileOf(n: GNode, nodes: GNode[]): string {
+  const p = n.t === 'fn' && n.parent ? nodeById(nodes, n.parent) : undefined
+  return (p ?? n).file || DEFAULT_FILE
 }

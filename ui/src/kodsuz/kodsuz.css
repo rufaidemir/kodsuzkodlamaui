@@ -157,7 +157,8 @@
 .mm-left .mm-mi>span:not(.mm-grow):not(.mm-mg){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mm-left .mm-mi.mm-fi{cursor:default;color:var(--bs-secondary-color);font-family:ui-monospace,Consolas,monospace;font-size:.7rem}
 .mm-left .mm-mi.mm-fi:hover{background:transparent}
-.mm-tree{flex:1 1 auto;min-height:0;overflow:auto}
+.mm-tree{flex:1 1 0;min-height:60px;overflow:auto}
+.mm-left .mm-mg>span:last-child{font-weight:600;text-transform:none;letter-spacing:0}
 .mm-projf{display:flex;gap:6px}
 .mm-projf input{flex:1;min-width:0;height:26px;padding:0 8px;border:1px solid var(--bs-border-color);border-radius:6px;background:var(--bs-body-bg);color:inherit;font:.72rem ui-monospace,Consolas,monospace}
 .mm-projf button{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border:1px solid var(--bs-border-color);border-radius:6px;background:var(--bs-body-bg);color:inherit;font-size:.74rem;cursor:pointer}
@@ -176,3 +177,36 @@
 /* paletten sürüklenen öğe */
 .mm-ghost{position:fixed;z-index:100;transform:translate(-24px,-15px);pointer-events:none;opacity:.85;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .mm-pal .mm-pp{user-select:none}
+
+/* kod paneli: satır numarası, renklendirme, seçili kartın satırları */
+.mm-code{padding:8px 0}
+.mm-cl-w{display:inline-block;min-width:100%}
+.mm-cl{display:flex;padding-right:10px;border-left:3px solid transparent}
+.mm-ln{flex:none;width:34px;padding-right:10px;text-align:right;color:var(--bs-secondary-color);opacity:.55;user-select:none}
+.mm-ct{white-space:pre}
+.mm-cl.hl{background:color-mix(in srgb,var(--accent) 15%,transparent);border-left-color:var(--accent)}
+.mm-cl.hl .mm-ln{color:var(--accent);opacity:1;font-weight:700}
+.mm-cl.hl.t{border-top-right-radius:6px}.mm-cl.hl.b{border-bottom-right-radius:6px}
+.mm-code .k{color:#7048e8;font-weight:600}.mm-code .d{color:#1c7ed6;font-weight:700}.mm-code .s{color:#2f9e44}
+.mm-code .n{color:#e8590c}.mm-code .c{color:var(--bs-secondary-color);font-style:italic}.mm-code .v{color:#ae3ec9;font-style:italic}
+
+.mm-side .mm-codep.closed{flex:none;min-height:0}.mm-side .mm-codep.closed .mm-ph{margin-bottom:0}
+.mm-side .mm-codep.closed~.mm-resp{flex:1 1 auto}
+
+/* dosyalama: kartın hedef dosyası (kartın üstünde sekme), ağaçta dosya satırları ve bırakma hedefleri */
+.mm-ftab{position:absolute;left:10px;bottom:100%;margin-bottom:1px;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 20px);padding:1px 8px;border-radius:7px 7px 0 0;background:var(--accent);color:#fff;font:600 .6rem ui-monospace,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.mm-ftab.def{background:color-mix(in srgb,var(--accent) 35%,var(--bs-body-bg));color:var(--bs-body-color);font-weight:500}
+.mm-left .mm-mi.mm-fi.own{color:var(--bs-body-color);font-weight:600}
+.mm-left .mm-mi .mm-x{flex:none;opacity:.55}.mm-left .mm-mi .mm-x:hover{opacity:1}
+.mm-tree.drop [data-drop]{outline:1px dashed color-mix(in srgb,#4c6ef5 45%,transparent);outline-offset:-2px}
+.mm-tree.drop [data-drop]:hover{background:color-mix(in srgb,#4c6ef5 22%,transparent);outline-style:solid}
+
+/* kod paneli: Program / Dosya görünümü */
+.mm-seg{display:inline-flex;border:1px solid var(--bs-border-color);border-radius:7px;overflow:hidden;font-size:.66rem;font-weight:600}
+.mm-seg>span{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;cursor:pointer;color:var(--bs-secondary-color)}
+.mm-seg>span.on{background:#4c6ef5;color:#fff}
+.mm-fsel{margin:0 0 6px;height:26px;padding:0 6px;border:1px solid var(--bs-border-color);border-radius:6px;background:var(--bs-body-bg);color:inherit;font:.72rem ui-monospace,Consolas,monospace}
+
+.mm-projf button{flex:none;padding:0 7px}
+.mm-ren{flex:1;min-width:0;height:20px;padding:0 4px;border:1px solid #4c6ef5;border-radius:4px;background:var(--bs-body-bg);color:inherit;font:inherit}
+.mm-left .mm-mi.mm-fi.own{cursor:default}
