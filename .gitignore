@@ -2,5 +2,10 @@
 __pycache__/
 .pytest_cache/
 node_modules/
-ui/dist/
+dimag_server/ui/dist/
 *.tsbuildinfo
+data/train.txt
+model_test/data/
+model_test/results/
+Qwen3/
+token_stats.png

@@ -1,7 +1,7 @@
 """
 Kodsuz kodlama arayüzünü başlatır:  python run.py [--port 8000] [--no-browser]
 
-Arayüz derlenmemişse (ui/dist yok) önce derler (npm gerekir), sunucuyu açar ve tarayıcıda gösterir.
+Uygulama dimag_server/ klasöründedir. Arayüz derlenmemişse (dimag_server/ui/dist yok) önce derler (npm gerekir), sunucuyu açar ve tarayıcıda gösterir.
 Port doluysa sıradaki boş portu kullanır.
 """
 
@@ -14,7 +14,7 @@ import sys
 import threading
 import webbrowser
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dimag_server")   # arayüz uygulaması (sunucu + ui) bu klasörde
 UI = os.path.join(ROOT, "ui")
 HOST = "127.0.0.1"   # kullanıcı kodu sandbox'sız çalışır: yalnız bu makineden erişilir (SOP §14)
 
@@ -46,7 +46,7 @@ def main() -> None:
     try:
         import uvicorn
     except ImportError:
-        sys.exit("Bağımlılıklar kurulu değil:  python -m pip install -r requirements.txt")
+        sys.exit("Bağımlılıklar kurulu değil:  python -m pip install -r dimag_server/requirements.txt")
     if args.build or not os.path.isfile(os.path.join(UI, "dist", "index.html")):
         build_ui()
 

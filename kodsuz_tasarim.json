@@ -1,0 +1,2120 @@
+{
+ "nodes": [
+  {
+   "id": 182001,
+   "t": "cls",
+   "x": 2551.733006773586,
+   "y": 669.3007129617197,
+   "name": "DBPE",
+   "src": {
+    "name": "DBPE",
+    "module": "dimag.dbpe",
+    "file": "dimag/dbpe.py",
+    "known": [
+     "__init__",
+     "_build",
+     "_forget",
+     "byte_base",
+     "_split",
+     "vocab_size",
+     "train",
+     "_encode_chunk",
+     "rare_ids",
+     "_replacement_id",
+     "_encode_raw",
+     "encode",
+     "encode_offsets",
+     "decode",
+     "token_ids",
+     "index_to_word",
+     "unk_id",
+     "vocab_to_id",
+     "id_to_vocab",
+     "vocab_json",
+     "n_tokens",
+     "count_tokens",
+     "token_stats",
+     "token_stat_graph",
+     "build",
+     "save",
+     "load"
+    ]
+   },
+   "inputs": [
+    {
+     "id": 182002,
+     "name": "data_path",
+     "type": "text",
+     "ann": "str",
+     "rdef": "\"\""
+    },
+    {
+     "id": 182003,
+     "name": "save_vocab_json_path",
+     "type": "text",
+     "ann": "str",
+     "rdef": "\"\""
+    },
+    {
+     "id": 182004,
+     "name": "vocab_size",
+     "type": "int",
+     "ann": "int",
+     "rdef": "512",
+     "def": "512"
+    },
+    {
+     "id": 182005,
+     "name": "min_count",
+     "type": "int",
+     "ann": "int",
+     "rdef": "2",
+     "def": "2"
+    },
+    {
+     "id": 182006,
+     "name": "min_token_count",
+     "type": "int",
+     "ann": "int",
+     "rdef": "0",
+     "def": "0"
+    },
+    {
+     "id": 182007,
+     "name": "replace_with",
+     "type": "text",
+     "ann": "str",
+     "rdef": "\"<unk>\"",
+     "def": "<unk>"
+    },
+    {
+     "id": 253014,
+     "name": "markers",
+     "type": "list",
+     "ann": "Sequence[str]",
+     "rdef": "MARKERS"
+    }
+   ],
+   "props": [
+    {
+     "id": 182008,
+     "name": "data_path",
+     "type": "*"
+    },
+    {
+     "id": 182009,
+     "name": "save_vocab_json_path",
+     "type": "*"
+    },
+    {
+     "id": 182010,
+     "name": "target_vocab_size",
+     "type": "text"
+    },
+    {
+     "id": 182011,
+     "name": "min_count",
+     "type": "*"
+    },
+    {
+     "id": 182012,
+     "name": "min_token_count",
+     "type": "*"
+    },
+    {
+     "id": 182013,
+     "name": "replace_with",
+     "type": "*"
+    },
+    {
+     "id": 182014,
+     "name": "specials",
+     "type": "list"
+    },
+    {
+     "id": 182015,
+     "name": "merges",
+     "type": "list"
+    },
+    {
+     "id": 182016,
+     "name": "merge_counts",
+     "type": "list"
+    },
+    {
+     "id": 182017,
+     "name": "token_counts",
+     "type": "list"
+    },
+    {
+     "id": 253237,
+     "name": "markers",
+     "type": "list"
+    }
+   ],
+   "w": 3183.6972929357817,
+   "h": 2604.083936383115
+  },
+  {
+   "id": 182018,
+   "x": 248.43746250065078,
+   "y": 13.505971098730356,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "__init__",
+   "type": "*",
+   "params": [],
+   "lines": [
+    {
+     "id": 253001,
+     "text": "self.data_path = data_path                  # build()'in okuduğu metin dosyası"
+    },
+    {
+     "id": 253002,
+     "text": "self.save_vocab_json_path = save_vocab_json_path  # build()'in yazdığı (save/load'un okuduğu) dosya"
+    },
+    {
+     "id": 253003,
+     "text": "self.target_vocab_size = vocab_size         # build() için hedef (vocab_size özelliği ise gerçek boyuttur)"
+    },
+    {
+     "id": 253004,
+     "text": "self.min_count = min_count                  # eğitim: bundan az geçen çift birleştirilmez"
+    },
+    {
+     "id": 253005,
+     "text": "self.min_token_count = min_token_count      # filtre: eğitim metninde bundan az geçen token encode'da değiştirilir (0 = filtre yok)"
+    },
+    {
+     "id": 253006,
+     "text": "self.replace_with = replace_with            # değiştirilen tokenin yerine konan token (vocab'da olmalı)"
+    },
+    {
+     "id": 253007,
+     "text": "self.specials: List[str] = list(SPECIAL_TOKENS)"
+    },
+    {
+     "id": 253008,
+     "text": "self.markers: List[str] = list(markers)     # metinde tek id olan tokenler; eğitimden sonra değiştirilmez (id'ler kayar)"
+    },
+    {
+     "id": 253009,
+     "text": "self.merges: List[Tuple[int, int]] = []     # sıra = öncelik; i. merge'ün sonucu id = byte_base+256+i"
+    },
+    {
+     "id": 253010,
+     "text": "self.merge_counts: List[int] = []           # merge yapıldığı andaki çift sıklığı"
+    },
+    {
+     "id": 253011,
+     "text": "self.token_counts: List[int] = []           # eğitim örneğinde id başına sıklık (eğitimden sonra dolar)"
+    },
+    {
+     "id": 253012,
+     "text": "self._rx = re.compile(self.PRETOKENIZE)"
+    },
+    {
+     "id": 253013,
+     "text": "self._build()"
+    }
+   ],
+   "first": "self",
+   "init": true,
+   "src": {
+    "name": "__init__",
+    "h": "38b2390f87961874"
+   }
+  },
+  {
+   "id": 182031,
+   "x": 2063.4971734879537,
+   "y": 481.1508497615987,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "_build",
+   "type": "*",
+   "params": [],
+   "lines": [
+    {
+     "id": 253015,
+     "text": "self.vocab: List[bytes] = [s.encode(\"utf-8\") for s in self.specials + self.markers] + [bytes([i]) for i in range(self.N_BYTES)]"
+    },
+    {
+     "id": 253016,
+     "text": "self._rank: Dict[Tuple[int, int], int] = {}"
+    },
+    {
+     "id": 253017,
+     "text": "self._cache: Dict[str, List[int]] = {}"
+    },
+    {
+     "id": 253018,
+     "text": "self._marker_ids: Dict[str, int] = {m: len(self.specials) + k for k, m in enumerate(self.markers)}"
+    },
+    {
+     "id": 253019,
+     "text": "# uzun olan önce: biri ötekinin başıysa uzun olan eşleşsin"
+    },
+    {
+     "id": 253020,
+     "text": "self._marker_rx = re.compile(\"|\".join(re.escape(m) for m in sorted(self.markers, key=len, reverse=True))) if self.markers else None"
+    },
+    {
+     "id": 253021,
+     "text": "self._forget()"
+    },
+    {
+     "id": 253022,
+     "text": "for rank, (a, b) in enumerate(self.merges):"
+    },
+    {
+     "id": 253023,
+     "text": "self.vocab.append(self.vocab[a] + self.vocab[b])",
+     "ind": 1
+    },
+    {
+     "id": 253024,
+     "text": "self._rank[(a, b)] = rank",
+     "ind": 1
+    }
+   ],
+   "first": "self",
+   "rann": "None",
+   "src": {
+    "name": "_build",
+    "h": "f1a665127eac92c6"
+   }
+  },
+  {
+   "id": 182038,
+   "x": 2358.830224334632,
+   "y": 1162.862136157316,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "byte_base",
+   "type": "int",
+   "params": [],
+   "lines": [
+    {
+     "id": 253025,
+     "text": "\"\"\"İlk bayt tokenının id'si (özel ve işaret tokenlerinden hemen sonra).\"\"\""
+    },
+    {
+     "id": 253026,
+     "text": "return len(self.specials) + len(self.markers)"
+    }
+   ],
+   "first": "self",
+   "rann": "int",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "byte_base",
+    "h": "167d6ff5b37c631f"
+   }
+  },
+  {
+   "name": "vocab_size",
+   "type": "int",
+   "params": [],
+   "lines": [
+    {
+     "id": 182042,
+     "text": "return len(self.vocab)"
+    }
+   ],
+   "first": "self",
+   "rann": "int",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "vocab_size",
+    "h": "89ee46e9dae9b4ec"
+   },
+   "id": 182041,
+   "t": "fn",
+   "parent": 182001,
+   "x": 2060.173479937816,
+   "y": 1149.008179541348,
+   "fold": true
+  },
+  {
+   "id": 182043,
+   "x": 2088.0456596741246,
+   "y": 1505.483374262648,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "train",
+   "type": "*",
+   "params": [],
+   "lines": [
+    {
+     "id": 253027,
+     "text": "\"\"\"data_path'teki metinde merge öğrenir; target_vocab_size'a ya da en sık çift min_count'tan azalana kadar sürer.\"\"\""
+    },
+    {
+     "id": 253028,
+     "text": "with open(self.data_path, \"r\", encoding=\"utf-8\") as f:"
+    },
+    {
+     "id": 253029,
+     "text": "text = f.read()",
+     "ind": 1
+    },
+    {
+     "id": 253030,
+     "text": "vocab_size, min_count = self.target_vocab_size, self.min_count"
+    },
+    {
+     "id": 253031,
+     "text": "base = self.byte_base"
+    },
+    {
+     "id": 253032,
+     "text": "words: Counter = Counter()"
+    },
+    {
+     "id": 253033,
+     "text": "marker_counts: Counter = Counter()      # işaret tokenleri merge'e girmez, yalnız sayılır"
+    },
+    {
+     "id": 253034,
+     "text": "for _, chunk, mid in self._split(text):"
+    },
+    {
+     "id": 253035,
+     "text": "if mid is None:",
+     "ind": 1
+    },
+    {
+     "id": 253036,
+     "text": "words[chunk] += 1",
+     "ind": 2
+    },
+    {
+     "id": 253037,
+     "text": "else:",
+     "ind": 1
+    },
+    {
+     "id": 253038,
+     "text": "marker_counts[mid] += 1",
+     "ind": 2
+    },
+    {
+     "id": 253039,
+     "text": "seqs = [[base + b for b in w.encode(\"utf-8\")] for w in words]"
+    },
+    {
+     "id": 253040,
+     "text": "freqs = list(words.values())"
+    },
+    {
+     "id": 253041,
+     "text": "pairs: Counter = Counter()"
+    },
+    {
+     "id": 253042,
+     "text": "where: Dict[Tuple[int, int], set] = defaultdict(set)"
+    },
+    {
+     "id": 253043,
+     "text": "for i, s in enumerate(seqs):"
+    },
+    {
+     "id": 253044,
+     "text": "for p in zip(s, s[1:]):",
+     "ind": 1
+    },
+    {
+     "id": 253045,
+     "text": "pairs[p] += freqs[i]",
+     "ind": 2
+    },
+    {
+     "id": 253046,
+     "text": "where[p].add(i)",
+     "ind": 2
+    },
+    {
+     "id": 253047,
+     "text": "heap = [(-c, a, b) for (a, b), c in pairs.items()]"
+    },
+    {
+     "id": 253048,
+     "text": "heapq.heapify(heap)"
+    },
+    {
+     "id": 253049,
+     "text": "self.merges, self.merge_counts = [], []"
+    },
+    {
+     "id": 253050,
+     "text": "self._build()"
+    },
+    {
+     "id": 253051,
+     "text": "while len(self.vocab) < vocab_size:"
+    },
+    {
+     "id": 253052,
+     "text": "best = None",
+     "ind": 1
+    },
+    {
+     "id": 253053,
+     "text": "while heap:  # bayat kayıtları atla (sayı sonradan değişmiş olabilir)",
+     "ind": 1
+    },
+    {
+     "id": 253054,
+     "text": "negc, a, b = heapq.heappop(heap)",
+     "ind": 2
+    },
+    {
+     "id": 253055,
+     "text": "if pairs.get((a, b), 0) == -negc:",
+     "ind": 2
+    },
+    {
+     "id": 253056,
+     "text": "best = (a, b, -negc)",
+     "ind": 3
+    },
+    {
+     "id": 253057,
+     "text": "break",
+     "ind": 3
+    },
+    {
+     "id": 253058,
+     "text": "if best is None or best[2] < min_count:",
+     "ind": 1
+    },
+    {
+     "id": 253059,
+     "text": "break",
+     "ind": 2
+    },
+    {
+     "id": 253060,
+     "text": "a, b, count = best",
+     "ind": 1
+    },
+    {
+     "id": 253061,
+     "text": "new_id = len(self.vocab)",
+     "ind": 1
+    },
+    {
+     "id": 253062,
+     "text": "self.merges.append((a, b))",
+     "ind": 1
+    },
+    {
+     "id": 253063,
+     "text": "self.merge_counts.append(count)",
+     "ind": 1
+    },
+    {
+     "id": 253064,
+     "text": "self.vocab.append(self.vocab[a] + self.vocab[b])",
+     "ind": 1
+    },
+    {
+     "id": 253065,
+     "text": "self._rank[(a, b)] = len(self.merges) - 1",
+     "ind": 1
+    },
+    {
+     "id": 253066,
+     "text": "changed = set()",
+     "ind": 1
+    },
+    {
+     "id": 253067,
+     "text": "for i in where.pop((a, b)):",
+     "ind": 1
+    },
+    {
+     "id": 253068,
+     "text": "old, f = seqs[i], freqs[i]",
+     "ind": 2
+    },
+    {
+     "id": 253069,
+     "text": "new, j = [], 0",
+     "ind": 2
+    },
+    {
+     "id": 253070,
+     "text": "while j < len(old):",
+     "ind": 2
+    },
+    {
+     "id": 253071,
+     "text": "if j < len(old) - 1 and old[j] == a and old[j + 1] == b:",
+     "ind": 3
+    },
+    {
+     "id": 253072,
+     "text": "new.append(new_id)",
+     "ind": 4
+    },
+    {
+     "id": 253073,
+     "text": "j += 2",
+     "ind": 4
+    },
+    {
+     "id": 253074,
+     "text": "else:",
+     "ind": 3
+    },
+    {
+     "id": 253075,
+     "text": "new.append(old[j])",
+     "ind": 4
+    },
+    {
+     "id": 253076,
+     "text": "j += 1",
+     "ind": 4
+    },
+    {
+     "id": 253077,
+     "text": "if new == old:",
+     "ind": 2
+    },
+    {
+     "id": 253078,
+     "text": "continue",
+     "ind": 3
+    },
+    {
+     "id": 253079,
+     "text": "for p in zip(old, old[1:]):",
+     "ind": 2
+    },
+    {
+     "id": 253080,
+     "text": "pairs[p] -= f",
+     "ind": 3
+    },
+    {
+     "id": 253081,
+     "text": "changed.add(p)",
+     "ind": 3
+    },
+    {
+     "id": 253082,
+     "text": "for p in zip(new, new[1:]):",
+     "ind": 2
+    },
+    {
+     "id": 253083,
+     "text": "pairs[p] += f",
+     "ind": 3
+    },
+    {
+     "id": 253084,
+     "text": "where[p].add(i)",
+     "ind": 3
+    },
+    {
+     "id": 253085,
+     "text": "changed.add(p)",
+     "ind": 3
+    },
+    {
+     "id": 253086,
+     "text": "seqs[i] = new",
+     "ind": 2
+    },
+    {
+     "id": 253087,
+     "text": "for p in changed:",
+     "ind": 1
+    },
+    {
+     "id": 253088,
+     "text": "if pairs[p] > 0:",
+     "ind": 2
+    },
+    {
+     "id": 253089,
+     "text": "heapq.heappush(heap, (-pairs[p], p[0], p[1]))",
+     "ind": 3
+    },
+    {
+     "id": 253090,
+     "text": "else:",
+     "ind": 2
+    },
+    {
+     "id": 253091,
+     "text": "del pairs[p]",
+     "ind": 3
+    },
+    {
+     "id": 253092,
+     "text": "# eğitim örneğinde her tokenın sıklığı (frekans/Zipf görünümü için)"
+    },
+    {
+     "id": 253093,
+     "text": "self.token_counts = [0] * len(self.vocab)"
+    },
+    {
+     "id": 253094,
+     "text": "for s, f in zip(seqs, freqs):"
+    },
+    {
+     "id": 253095,
+     "text": "for t in s:",
+     "ind": 1
+    },
+    {
+     "id": 253096,
+     "text": "self.token_counts[t] += f",
+     "ind": 2
+    },
+    {
+     "id": 253097,
+     "text": "for mid, c in marker_counts.items():"
+    },
+    {
+     "id": 253098,
+     "text": "self.token_counts[mid] = c",
+     "ind": 1
+    },
+    {
+     "id": 253099,
+     "text": "self._cache.clear()"
+    },
+    {
+     "id": 253100,
+     "text": "self._forget()"
+    }
+   ],
+   "first": "self",
+   "rann": "None",
+   "src": {
+    "name": "train",
+    "h": "dc982d4ad219b9d7"
+   }
+  },
+  {
+   "name": "_encode_chunk",
+   "type": "list",
+   "params": [
+    {
+     "id": 182110,
+     "name": "chunk",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 182111,
+     "text": "hit = self._cache.get(chunk)"
+    },
+    {
+     "id": 182112,
+     "text": "if hit is not None:"
+    },
+    {
+     "id": 182113,
+     "text": "return hit",
+     "ind": 1
+    },
+    {
+     "id": 182114,
+     "text": "ids = [self.byte_base + b for b in chunk.encode(\"utf-8\")]"
+    },
+    {
+     "id": 182115,
+     "text": "while len(ids) > 1:"
+    },
+    {
+     "id": 182116,
+     "text": "best_rank, best = None, None",
+     "ind": 1
+    },
+    {
+     "id": 182117,
+     "text": "for p in zip(ids, ids[1:]):",
+     "ind": 1
+    },
+    {
+     "id": 182118,
+     "text": "r = self._rank.get(p)",
+     "ind": 2
+    },
+    {
+     "id": 182119,
+     "text": "if r is not None and (best_rank is None or r < best_rank):",
+     "ind": 2
+    },
+    {
+     "id": 182120,
+     "text": "best_rank, best = r, p",
+     "ind": 3
+    },
+    {
+     "id": 182121,
+     "text": "if best is None:",
+     "ind": 1
+    },
+    {
+     "id": 182122,
+     "text": "break",
+     "ind": 2
+    },
+    {
+     "id": 182123,
+     "text": "new_id = self.byte_base + self.N_BYTES + best_rank",
+     "ind": 1
+    },
+    {
+     "id": 182124,
+     "text": "out, j = [], 0",
+     "ind": 1
+    },
+    {
+     "id": 182125,
+     "text": "while j < len(ids):",
+     "ind": 1
+    },
+    {
+     "id": 182126,
+     "text": "if j < len(ids) - 1 and (ids[j], ids[j + 1]) == best:",
+     "ind": 2
+    },
+    {
+     "id": 182127,
+     "text": "out.append(new_id)",
+     "ind": 3
+    },
+    {
+     "id": 182128,
+     "text": "j += 2",
+     "ind": 3
+    },
+    {
+     "id": 182129,
+     "text": "else:",
+     "ind": 2
+    },
+    {
+     "id": 182130,
+     "text": "out.append(ids[j])",
+     "ind": 3
+    },
+    {
+     "id": 182131,
+     "text": "j += 1",
+     "ind": 3
+    },
+    {
+     "id": 182132,
+     "text": "ids = out",
+     "ind": 1
+    },
+    {
+     "id": 182133,
+     "text": "self._cache[chunk] = ids"
+    },
+    {
+     "id": 182134,
+     "text": "return ids"
+    }
+   ],
+   "first": "self",
+   "rann": "List[int]",
+   "src": {
+    "name": "_encode_chunk",
+    "h": "5215a8fd15a35ae1"
+   },
+   "id": 182109,
+   "t": "fn",
+   "parent": 182001,
+   "x": 1789.6053916307578,
+   "y": 1874.4784469342671,
+   "fold": true,
+   "w": 220,
+   "h": 289
+  },
+  {
+   "id": 182135,
+   "x": 1737.5839134568614,
+   "y": 981.1332545400458,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "rare_ids",
+   "type": "set",
+   "params": [],
+   "lines": [
+    {
+     "id": 253101,
+     "text": "\"\"\"Filtreye takılan id'ler: eğitim metninde min_token_count'tan az geçenler (hiç geçmeyenler dahil). Özel ve işaret tokenleri hariç.\"\"\""
+    },
+    {
+     "id": 253102,
+     "text": "if self.min_token_count <= 0:"
+    },
+    {
+     "id": 253103,
+     "text": "return set()",
+     "ind": 1
+    },
+    {
+     "id": 253104,
+     "text": "if not self.token_counts:"
+    },
+    {
+     "id": 253105,
+     "text": "raise ValueError(\"token sayıları yok: filtre için önce build()/train() gerekli\")",
+     "ind": 1
+    },
+    {
+     "id": 253106,
+     "text": "if self._rare is None or self._rare[0] != self.min_token_count:"
+    },
+    {
+     "id": 253107,
+     "text": "self._rare = (self.min_token_count, {i for i in range(self.byte_base, len(self.vocab)) if self.token_counts[i] < self.min_token_count})",
+     "ind": 1
+    },
+    {
+     "id": 253108,
+     "text": "return self._rare[1]"
+    }
+   ],
+   "first": "self",
+   "rann": "set",
+   "src": {
+    "name": "rare_ids",
+    "h": "35e253d6c3a0fe60"
+   }
+  },
+  {
+   "name": "_replacement_id",
+   "type": "int",
+   "params": [],
+   "lines": [
+    {
+     "id": 182143,
+     "text": "idx = self.vocab_to_id(self.replace_with)"
+    },
+    {
+     "id": 182144,
+     "text": "if idx is None:"
+    },
+    {
+     "id": 182145,
+     "text": "raise ValueError(f\"replace_with vocab'da yok: {self.replace_with!r}\")",
+     "ind": 1
+    },
+    {
+     "id": 182146,
+     "text": "return idx"
+    }
+   ],
+   "first": "self",
+   "rann": "int",
+   "src": {
+    "name": "_replacement_id",
+    "h": "d8c16e07ce3a15ab"
+   },
+   "id": 182142,
+   "t": "fn",
+   "parent": 182001,
+   "x": 1026.7655548561775,
+   "y": 1176.3406707022623,
+   "fold": true
+  },
+  {
+   "id": 182147,
+   "x": 2073.502267556544,
+   "y": 1878.7369306937887,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "_encode_raw",
+   "type": "list",
+   "params": [
+    {
+     "id": 182148,
+     "name": "text",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253109,
+     "text": "out: List[int] = []"
+    },
+    {
+     "id": 253110,
+     "text": "for _, chunk, mid in self._split(text):"
+    },
+    {
+     "id": 253111,
+     "text": "if mid is None:",
+     "ind": 1
+    },
+    {
+     "id": 253112,
+     "text": "out.extend(self._encode_chunk(chunk))",
+     "ind": 2
+    },
+    {
+     "id": 253113,
+     "text": "else:",
+     "ind": 1
+    },
+    {
+     "id": 253114,
+     "text": "out.append(mid)",
+     "ind": 2
+    },
+    {
+     "id": 253115,
+     "text": "return out"
+    }
+   ],
+   "first": "self",
+   "rann": "List[int]",
+   "src": {
+    "name": "_encode_raw",
+    "h": "d5dd314992b41602"
+   }
+  },
+  {
+   "name": "encode",
+   "type": "list",
+   "params": [
+    {
+     "id": 182151,
+     "name": "text",
+     "type": "text",
+     "ann": "str"
+    },
+    {
+     "id": 182152,
+     "name": "add_special",
+     "type": "bool",
+     "ann": "bool",
+     "rdef": "False",
+     "def": "False"
+    }
+   ],
+   "lines": [
+    {
+     "id": 182153,
+     "text": "\"\"\"Filtre açıksa (min_token_count > 0) seyrek tokenler replace_with'in id'siyle değiştirilir; decode edilince asıl metin geri gelmez.\"\"\""
+    },
+    {
+     "id": 182154,
+     "text": "ids = self._encode_raw(text)"
+    },
+    {
+     "id": 182155,
+     "text": "rare = self.rare_ids()"
+    },
+    {
+     "id": 182156,
+     "text": "if rare:"
+    },
+    {
+     "id": 182157,
+     "text": "rep = self._replacement_id()",
+     "ind": 1
+    },
+    {
+     "id": 182158,
+     "text": "ids = [rep if i in rare else i for i in ids]",
+     "ind": 1
+    },
+    {
+     "id": 182159,
+     "text": "if add_special:"
+    },
+    {
+     "id": 182160,
+     "text": "ids = [self.specials.index(\"<sos>\")] + ids + [self.specials.index(\"<eos>\")]",
+     "ind": 1
+    },
+    {
+     "id": 182161,
+     "text": "return ids"
+    }
+   ],
+   "first": "self",
+   "rann": "List[int]",
+   "src": {
+    "name": "encode",
+    "h": "911e0162077dd69b"
+   },
+   "id": 182150,
+   "t": "fn",
+   "parent": 182001,
+   "x": 623.9241964797698,
+   "y": 937.872530886021,
+   "fold": true,
+   "w": 359.1793368023294
+  },
+  {
+   "id": 182162,
+   "x": 1174.6373626306554,
+   "y": 1635.0751736544178,
+   "w": 493.42552030319064,
+   "h": 289,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "encode_offsets",
+   "type": "list",
+   "params": [
+    {
+     "id": 182163,
+     "name": "text",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253116,
+     "text": "\"\"\"(id, başlangıç, bitiş) — konumlar metindeki karakter indeksidir. Bölünmüş çok baytlı karakterde"
+    },
+    {
+     "id": 253117,
+     "text": "token, karakterin tamamını kapsar (iki token aynı karakteri paylaşabilir).\"\"\""
+    },
+    {
+     "id": 253118,
+     "text": "out = []"
+    },
+    {
+     "id": 253119,
+     "text": "for start, chunk, mid in self._split(text):"
+    },
+    {
+     "id": 253120,
+     "text": "if mid is not None:",
+     "ind": 1
+    },
+    {
+     "id": 253121,
+     "text": "out.append((mid, start, start + len(chunk)))",
+     "ind": 2
+    },
+    {
+     "id": 253122,
+     "text": "continue",
+     "ind": 2
+    },
+    {
+     "id": 253123,
+     "text": "char_of_byte = [k for k, ch in enumerate(chunk) for _ in ch.encode(\"utf-8\")]",
+     "ind": 1
+    },
+    {
+     "id": 253124,
+     "text": "pos = 0",
+     "ind": 1
+    },
+    {
+     "id": 253125,
+     "text": "for i in self._encode_chunk(chunk):",
+     "ind": 1
+    },
+    {
+     "id": 253126,
+     "text": "n = len(self.vocab[i])",
+     "ind": 2
+    },
+    {
+     "id": 253127,
+     "text": "out.append((i, start + char_of_byte[pos], start + char_of_byte[pos + n - 1] + 1))",
+     "ind": 2
+    },
+    {
+     "id": 253128,
+     "text": "pos += n",
+     "ind": 2
+    },
+    {
+     "id": 253129,
+     "text": "return out"
+    }
+   ],
+   "first": "self",
+   "rann": "List[Tuple[int, int, int]]",
+   "src": {
+    "name": "encode_offsets",
+    "h": "45eb431cf4ea00ae"
+   }
+  },
+  {
+   "id": 182176,
+   "x": 2071.320425766072,
+   "y": 784.1345754441295,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "decode",
+   "type": "text",
+   "params": [
+    {
+     "id": 182177,
+     "name": "ids",
+     "type": "list",
+     "ann": "Sequence[int]"
+    },
+    {
+     "id": 182178,
+     "name": "skip_special",
+     "type": "bool",
+     "ann": "bool",
+     "rdef": "True",
+     "def": "True"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253130,
+     "text": "parts = [self.vocab[i] for i in ids if not (skip_special and i < len(self.specials))]  # işaret tokenleri metindir, atlanmaz"
+    },
+    {
+     "id": 253131,
+     "text": "return b\"\".join(parts).decode(\"utf-8\", errors=\"replace\")"
+    }
+   ],
+   "first": "self",
+   "rann": "str",
+   "src": {
+    "name": "decode",
+    "h": "9b942280ce8042dd"
+   }
+  },
+  {
+   "id": 182181,
+   "x": 827.9822081272436,
+   "y": 1637.2812448186955,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "token_ids",
+   "type": "any",
+   "params": [],
+   "lines": [
+    {
+     "id": 253132,
+     "text": "\"\"\"token (okunur metin) -> id. (self.vocab bayt listesidir: id -> bayt.) Tablo bir kez kurulur; değiştirmeyin.\"\"\""
+    },
+    {
+     "id": 253133,
+     "text": "if self._ids is None:"
+    },
+    {
+     "id": 253134,
+     "text": "out: Dict[str, int] = {}",
+     "ind": 1
+    },
+    {
+     "id": 253135,
+     "text": "for i, tok in enumerate(self.vocab):",
+     "ind": 1
+    },
+    {
+     "id": 253136,
+     "text": "key = _readable(tok)",
+     "ind": 2
+    },
+    {
+     "id": 253137,
+     "text": "out[key if key not in out else f\"{key}#{i}\"] = i",
+     "ind": 2
+    },
+    {
+     "id": 253138,
+     "text": "self._ids = out",
+     "ind": 1
+    },
+    {
+     "id": 253139,
+     "text": "return self._ids"
+    }
+   ],
+   "first": "self",
+   "rann": "Dict[str, int]",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "token_ids",
+    "h": "248c4e0b726a4631"
+   }
+  },
+  {
+   "id": 182188,
+   "x": 190.5539563183819,
+   "y": 1643.646933864457,
+   "w": 260,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "index_to_word",
+   "type": "any",
+   "params": [],
+   "lines": [
+    {
+     "id": 253140,
+     "text": "if self._names is None:"
+    },
+    {
+     "id": 253141,
+     "text": "self._names = {i: t for t, i in self.token_ids.items()}",
+     "ind": 1
+    },
+    {
+     "id": 253142,
+     "text": "return self._names"
+    }
+   ],
+   "first": "self",
+   "rann": "Dict[int, str]",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "index_to_word",
+    "h": "20c89d8113e2f15f"
+   }
+  },
+  {
+   "name": "unk_id",
+   "type": "int",
+   "params": [],
+   "lines": [
+    {
+     "id": 182191,
+     "text": "\"\"\"Bayt düzeyinde her metin kodlanabildiği için <unk> üretilmez; yine de id'si ayrılmıştır.\"\"\""
+    },
+    {
+     "id": 182192,
+     "text": "return self.specials.index(\"<unk>\")"
+    }
+   ],
+   "first": "self",
+   "rann": "int",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "unk_id",
+    "h": "b5daac3dbefda193"
+   },
+   "id": 182190,
+   "t": "fn",
+   "parent": 182001,
+   "x": 191.9473840978353,
+   "y": 902.3796307307882,
+   "fold": true
+  },
+  {
+   "name": "vocab_to_id",
+   "type": "int",
+   "params": [
+    {
+     "id": 182194,
+     "name": "token",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 182195,
+     "text": "\"\"\"Token'ın id'si; vocab'da yoksa None.\"\"\""
+    },
+    {
+     "id": 182196,
+     "text": "return self.token_ids.get(token)"
+    }
+   ],
+   "first": "self",
+   "rann": "Optional[int]",
+   "src": {
+    "name": "vocab_to_id",
+    "h": "3bb6dd4e51113a3a"
+   },
+   "id": 182193,
+   "t": "fn",
+   "parent": 182001,
+   "x": 1377.9869117407575,
+   "y": 1186.2632137458056,
+   "fold": true
+  },
+  {
+   "name": "id_to_vocab",
+   "type": "text",
+   "params": [
+    {
+     "id": 182198,
+     "name": "idx",
+     "type": "int",
+     "ann": "int"
+    },
+    {
+     "id": 223,
+     "name": "metin",
+     "type": "text"
+    }
+   ],
+   "lines": [
+    {
+     "id": 182199,
+     "text": "\"\"\"Id'nin token'ı; vocab'da yoksa None.\"\"\""
+    },
+    {
+     "id": 182200,
+     "text": "return _readable(self.vocab[idx]) if 0 <= idx < len(self.vocab) else None"
+    }
+   ],
+   "first": "self",
+   "rann": "Optional[str]",
+   "src": {
+    "name": "id_to_vocab",
+    "h": "65e88abd1c05100c"
+   },
+   "id": 182197,
+   "t": "fn",
+   "parent": 182001,
+   "x": 237.52191654398803,
+   "y": 262.73793238103053,
+   "fold": false,
+   "w": 260,
+   "h": 333
+  },
+  {
+   "name": "vocab_json",
+   "type": "text",
+   "params": [],
+   "lines": [
+    {
+     "id": 182202,
+     "text": "return json.dumps(self.token_ids, ensure_ascii=False, indent=2)"
+    }
+   ],
+   "first": "self",
+   "rann": "str",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "vocab_json",
+    "h": "8b465dfdd98b82cc"
+   },
+   "id": 182201,
+   "t": "fn",
+   "parent": 182001,
+   "x": 492.75143394351187,
+   "y": 1635.3462852040611,
+   "fold": true
+  },
+  {
+   "name": "n_tokens",
+   "type": "int",
+   "params": [],
+   "lines": [
+    {
+     "id": 182204,
+     "text": "\"\"\"Eğitim metninin toplam token sayısı (tüm tokenlerin geçiş sayılarının toplamı).\"\"\""
+    },
+    {
+     "id": 182205,
+     "text": "return sum(self.token_counts)"
+    }
+   ],
+   "first": "self",
+   "rann": "int",
+   "deco": [
+    "property"
+   ],
+   "src": {
+    "name": "n_tokens",
+    "h": "ddf1c9cf3ede06e3"
+   },
+   "id": 182203,
+   "t": "fn",
+   "parent": 182001,
+   "x": 1733.7412972795214,
+   "y": 1548.5881755836358,
+   "fold": true
+  },
+  {
+   "id": 182206,
+   "x": 190.60651673354278,
+   "y": 1219.2486977920214,
+   "w": 313.7221407679284,
+   "h": 289,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "count_tokens",
+   "type": "any",
+   "params": [
+    {
+     "id": 182207,
+     "name": "text",
+     "type": "text",
+     "ann": "Optional[str]",
+     "rdef": "None"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253143,
+     "text": "\"\"\"Her tokenin kaç kez geçtiği: okunur token -> sayı, en sık olan önce, hiç geçmeyenler yok."
+    },
+    {
+     "id": 253144,
+     "text": "text verilmezse eğitim metninin sayımı (token_counts); verilirse o metin kodlanıp sayılır."
+    },
+    {
+     "id": 253145,
+     "text": "Filtre açıksa (min_token_count > 0) encode() ile aynı görünüm: seyrek tokenlerin sayısı replace_with'e eklenir.\"\"\""
+    },
+    {
+     "id": 253146,
+     "text": "counts = Counter(dict(enumerate(self.token_counts)) if text is None else self._encode_raw(text))"
+    },
+    {
+     "id": 253147,
+     "text": "rare = self.rare_ids()"
+    },
+    {
+     "id": 253148,
+     "text": "if rare:"
+    },
+    {
+     "id": 253149,
+     "text": "rep = self._replacement_id()",
+     "ind": 1
+    },
+    {
+     "id": 253150,
+     "text": "for i in rare:",
+     "ind": 1
+    },
+    {
+     "id": 253151,
+     "text": "counts[rep] += counts.pop(i, 0)",
+     "ind": 2
+    },
+    {
+     "id": 253152,
+     "text": "names = self.index_to_word"
+    },
+    {
+     "id": 253153,
+     "text": "items = counts.items()"
+    },
+    {
+     "id": 253154,
+     "text": "return {names[i]: int(c) for i, c in sorted(items, key=lambda kv: (-kv[1], kv[0])) if c}"
+    }
+   ],
+   "first": "self",
+   "rann": "Dict[str, int]",
+   "src": {
+    "name": "count_tokens",
+    "h": "31f73eb6a11e0e8d"
+   }
+  },
+  {
+   "id": 182214,
+   "x": 1727.507559288305,
+   "y": 1275.181112063183,
+   "w": 260,
+   "h": 242.45820230888816,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "build",
+   "type": "*",
+   "params": [],
+   "lines": [
+    {
+     "id": 253155,
+     "text": "\"\"\"data_path'teki metinden merge'leri öğrenir, save_vocab_json_path verildiyse oraya yazar.\"\"\""
+    },
+    {
+     "id": 253156,
+     "text": "self.train()"
+    },
+    {
+     "id": 253157,
+     "text": "if self.save_vocab_json_path:   # yol verilmediyse sözlük yalnız bellekte kalır"
+    },
+    {
+     "id": 253158,
+     "text": "self.save(self.save_vocab_json_path)",
+     "ind": 1
+    },
+    {
+     "id": 253159,
+     "text": "print(f\"BPE olusturuldu: {self.vocab_size} token ({len(self.merges)} merge)\" + (f\" -> '{self.save_vocab_json_path}'\" if self.save_vocab_json_path else \"\"))"
+    }
+   ],
+   "first": "self",
+   "rann": "None",
+   "src": {
+    "name": "build",
+    "h": "302b94dbbc3797c0"
+   }
+  },
+  {
+   "id": 182222,
+   "x": 2356.849786387677,
+   "y": 1488.7888211816703,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "save",
+   "type": "*",
+   "params": [
+    {
+     "id": 182223,
+     "name": "path",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253160,
+     "text": "with open(path, \"w\", encoding=\"utf-8\") as f:"
+    },
+    {
+     "id": 253161,
+     "text": "json.dump({\"specials\": self.specials, \"markers\": self.markers, \"pretokenize\": self.PRETOKENIZE, \"merges\": [list(m) for m in self.merges],",
+     "ind": 1
+    },
+    {
+     "id": 253162,
+     "text": "   \"merge_counts\": self.merge_counts, \"token_counts\": self.token_counts,",
+     "ind": 3
+    },
+    {
+     "id": 253163,
+     "text": "   \"min_token_count\": self.min_token_count, \"replace_with\": self.replace_with}, f, ensure_ascii=False)",
+     "ind": 3
+    }
+   ],
+   "first": "self",
+   "rann": "None",
+   "src": {
+    "name": "save",
+    "h": "83a2b9a6cc3433f5"
+   }
+  },
+  {
+   "id": 182228,
+   "x": 574.3507225317439,
+   "y": 256.1923293780726,
+   "parent": 182001,
+   "fold": true,
+   "t": "fn",
+   "name": "load",
+   "type": "DBPE",
+   "params": [
+    {
+     "id": 182229,
+     "name": "path",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253164,
+     "text": "with open(path, encoding=\"utf-8\") as f:"
+    },
+    {
+     "id": 253165,
+     "text": "d = json.load(f)",
+     "ind": 1
+    },
+    {
+     "id": 253166,
+     "text": "if d[\"pretokenize\"] != cls.PRETOKENIZE:  # farklı regex ile eğitilmiş merge'ler bu kodla yanlış bölünür"
+    },
+    {
+     "id": 253167,
+     "text": "raise ValueError(\"dosya başka bir ön-bölme regex'iyle eğitilmiş\")",
+     "ind": 1
+    },
+    {
+     "id": 253168,
+     "text": "obj = cls(save_vocab_json_path=path)"
+    },
+    {
+     "id": 253169,
+     "text": "obj.specials = list(d[\"specials\"])"
+    },
+    {
+     "id": 253170,
+     "text": "obj.markers = list(d.get(\"markers\", []))   # eski dosyada işaret tokeni yok: id'ler o düzende kalır"
+    },
+    {
+     "id": 253171,
+     "text": "obj.merges = [tuple(m) for m in d[\"merges\"]]"
+    },
+    {
+     "id": 253172,
+     "text": "obj.merge_counts = d[\"merge_counts\"]"
+    },
+    {
+     "id": 253173,
+     "text": "obj.token_counts = d[\"token_counts\"]"
+    },
+    {
+     "id": 253174,
+     "text": "obj.min_token_count = d.get(\"min_token_count\", 0)"
+    },
+    {
+     "id": 253175,
+     "text": "obj.replace_with = d.get(\"replace_with\", \"<unk>\")"
+    },
+    {
+     "id": 253176,
+     "text": "obj._build()"
+    },
+    {
+     "id": 253177,
+     "text": "return obj"
+    }
+   ],
+   "first": "cls",
+   "rann": "\"DBPE\"",
+   "deco": [
+    "classmethod"
+   ],
+   "src": {
+    "name": "load",
+    "h": "d51f7d610ccaa423"
+   }
+  },
+  {
+   "id": 233,
+   "x": 2107.612012201384,
+   "y": 524.318372162011,
+   "t": "inp",
+   "kind": "text",
+   "name": "pref_pairs",
+   "value": "C:\\Projeler\\PythonProjects\\Dimag\\data\\testdata.txt"
+  },
+  {
+   "id": 253178,
+   "t": "fn",
+   "parent": 182001,
+   "fold": true,
+   "x": 190.5539563183819,
+   "y": 2183.736930693789,
+   "name": "_forget",
+   "type": "*",
+   "params": [],
+   "lines": [
+    {
+     "id": 253179,
+     "text": "\"\"\"Sözlükten / sayılardan türetilen tabloları unutur (sözlük ya da token_counts değişince çağrılır).\"\"\""
+    },
+    {
+     "id": 253180,
+     "text": "self._ids: Optional[Dict[str, int]] = None           # token_ids"
+    },
+    {
+     "id": 253181,
+     "text": "self._names: Optional[Dict[int, str]] = None         # index_to_word"
+    },
+    {
+     "id": 253182,
+     "text": "self._rare: Optional[Tuple[int, set]] = None         # (min_token_count, rare_ids)"
+    }
+   ],
+   "first": "self",
+   "rann": "None",
+   "src": {
+    "name": "_forget",
+    "h": "a992769304140abc"
+   }
+  },
+  {
+   "id": 253183,
+   "t": "fn",
+   "parent": 182001,
+   "fold": true,
+   "x": 1300.4546560825852,
+   "y": 2171.1203352312305,
+   "name": "_split",
+   "type": "Iterator",
+   "params": [
+    {
+     "id": 253184,
+     "name": "text",
+     "type": "text",
+     "ann": "str"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253185,
+     "text": "\"\"\"(başlangıç, parça, işaret id'si ya da None): metin önce işaret tokenlerinden, kalanı ön-bölme regex'iyle bölünür.\"\"\""
+    },
+    {
+     "id": 253186,
+     "text": "pos = 0"
+    },
+    {
+     "id": 253187,
+     "text": "for mk in (self._marker_rx.finditer(text) if self._marker_rx else ()):"
+    },
+    {
+     "id": 253188,
+     "text": "for m in self._rx.finditer(text, pos, mk.start()):",
+     "ind": 1
+    },
+    {
+     "id": 253189,
+     "text": "yield m.start(), m.group(), None",
+     "ind": 2
+    },
+    {
+     "id": 253190,
+     "text": "yield mk.start(), mk.group(), self._marker_ids[mk.group()]",
+     "ind": 1
+    },
+    {
+     "id": 253191,
+     "text": "pos = mk.end()",
+     "ind": 1
+    },
+    {
+     "id": 253192,
+     "text": "for m in self._rx.finditer(text, pos):"
+    },
+    {
+     "id": 253193,
+     "text": "yield m.start(), m.group(), None",
+     "ind": 1
+    }
+   ],
+   "first": "self",
+   "rann": "Iterator[Tuple[int, str, Optional[int]]]",
+   "src": {
+    "name": "_split",
+    "h": "4fc4d110e5d79ccd"
+   }
+  },
+  {
+   "id": 253194,
+   "t": "fn",
+   "parent": 182001,
+   "fold": true,
+   "x": 899.8663438203353,
+   "y": 2162.8783466953355,
+   "name": "token_stats",
+   "type": "any",
+   "params": [],
+   "lines": [
+    {
+     "id": 253195,
+     "text": "\"\"\"build()/train() sonrası özet: sözlük boyutu, merge sayısı, eğitim metninin toplam token sayısı,"
+    },
+    {
+     "id": 253196,
+     "text": "metinde geçen / hiç geçmeyen token sayısı ve tokenlerin kendisi (okunur token -> sayı, en sık önce).\"\"\""
+    },
+    {
+     "id": 253197,
+     "text": "if not self.token_counts:"
+    },
+    {
+     "id": 253198,
+     "text": "raise ValueError(\"token sayıları yok: önce build()/train() gerekli\")",
+     "ind": 1
+    },
+    {
+     "id": 253199,
+     "text": "tokens = self.count_tokens()"
+    },
+    {
+     "id": 253200,
+     "text": "return {\"vocab_size\": self.vocab_size, \"merges\": len(self.merges), \"total\": sum(self.token_counts),"
+    },
+    {
+     "id": 253201,
+     "text": "\"used\": len(tokens), \"unused\": self.vocab_size - len(tokens), \"tokens\": tokens}",
+     "ind": 2
+    }
+   ],
+   "first": "self",
+   "rann": "Dict[str, object]",
+   "src": {
+    "name": "token_stats",
+    "h": "71f4b32c4b9be4eb"
+   }
+  },
+  {
+   "id": 253202,
+   "t": "fn",
+   "parent": 182001,
+   "fold": true,
+   "x": 544.4571645199935,
+   "y": 2168.33340441754,
+   "name": "token_stat_graph",
+   "type": "text",
+   "params": [
+    {
+     "id": 253203,
+     "name": "out_png",
+     "type": "text",
+     "ann": "str",
+     "rdef": "\"token_stats.png\"",
+     "def": "token_stats.png"
+    },
+    {
+     "id": 253204,
+     "name": "top",
+     "type": "int",
+     "ann": "int",
+     "rdef": "30",
+     "def": "30"
+    }
+   ],
+   "lines": [
+    {
+     "id": 253205,
+     "text": "\"\"\"Token sayılarının istatistiğini çizer, out_png'ye yazar ve yolunu döndürür. Üç panel:"
+    },
+    {
+     "id": 253206,
+     "text": "sıra–sıklık (Zipf; ortalama ve medyan çizgili), sayıların dağılımı, en sık `top` token."
+    },
+    {
+     "id": 253207,
+     "text": "Ortalama/medyan metinde geçen tokenler üstünden hesaplanır (hiç geçmeyenler ayrıca yazılır).\"\"\""
+    },
+    {
+     "id": 253208,
+     "text": "import statistics"
+    },
+    {
+     "id": 253209,
+     "text": "import matplotlib"
+    },
+    {
+     "id": 253210,
+     "text": "matplotlib.use(\"Agg\")  # başsız (GUI yok)"
+    },
+    {
+     "id": 253211,
+     "text": "import matplotlib.pyplot as plt"
+    },
+    {
+     "id": 253212,
+     "text": "s = self.token_stats()"
+    },
+    {
+     "id": 253213,
+     "text": "tokens: Dict[str, int] = s[\"tokens\"]"
+    },
+    {
+     "id": 253214,
+     "text": "counts = list(tokens.values())  # en sık önce"
+    },
+    {
+     "id": 253215,
+     "text": "mean, median = statistics.mean(counts), statistics.median(counts)"
+    },
+    {
+     "id": 253216,
+     "text": "fig, ax = plt.subplots(1, 3, figsize=(18, 5))"
+    },
+    {
+     "id": 253217,
+     "text": "ax[0].loglog(range(1, len(counts) + 1), counts, marker=\".\", linestyle=\"none\", color=\"tab:blue\")"
+    },
+    {
+     "id": 253218,
+     "text": "ax[0].axhline(mean, color=\"tab:red\", linestyle=\"--\", label=f\"ortalama {mean:,.1f}\")"
+    },
+    {
+     "id": 253219,
+     "text": "ax[0].axhline(median, color=\"tab:green\", linestyle=\"--\", label=f\"medyan {median:,.1f}\")"
+    },
+    {
+     "id": 253220,
+     "text": "ax[0].set(title=\"Sıra – sıklık (Zipf)\", xlabel=\"sıra (en sık = 1)\", ylabel=\"geçiş sayısı\")"
+    },
+    {
+     "id": 253221,
+     "text": "ax[0].legend()"
+    },
+    {
+     "id": 253222,
+     "text": "edges = [10 ** (k / 4) for k in range(int(4 * len(str(counts[0]))) + 1)]  # 1'den en büyük sayıya, logaritmik kutular"
+    },
+    {
+     "id": 253223,
+     "text": "ax[1].hist(counts, bins=edges, color=\"tab:blue\", edgecolor=\"white\")"
+    },
+    {
+     "id": 253224,
+     "text": "ax[1].axvline(mean, color=\"tab:red\", linestyle=\"--\")"
+    },
+    {
+     "id": 253225,
+     "text": "ax[1].axvline(median, color=\"tab:green\", linestyle=\"--\")"
+    },
+    {
+     "id": 253226,
+     "text": "ax[1].set(xscale=\"log\", title=\"Sayıların dağılımı\", xlabel=\"geçiş sayısı\", ylabel=\"token sayısı\")"
+    },
+    {
+     "id": 253227,
+     "text": "names = list(tokens)[:top][::-1]"
+    },
+    {
+     "id": 253228,
+     "text": "ax[2].barh([repr(n)[1:-1].replace(\" \", \"␣\") for n in names], [tokens[n] for n in names], color=\"tab:blue\")"
+    },
+    {
+     "id": 253229,
+     "text": "ax[2].set(title=f\"En sık {len(names)} token\", xlabel=\"geçiş sayısı\")"
+    },
+    {
+     "id": 253230,
+     "text": "ax[2].tick_params(axis=\"y\", labelsize=8)"
+    },
+    {
+     "id": 253231,
+     "text": "fig.suptitle(f\"sözlük {s['vocab_size']:,} · toplam {s['total']:,} token · geçen {s['used']:,} · hiç geçmeyen {s['unused']:,}\""
+    },
+    {
+     "id": 253232,
+     "text": " f\" · en az {counts[-1]:,} · en çok {counts[0]:,}\")",
+     "ind": 3
+    },
+    {
+     "id": 253233,
+     "text": "fig.tight_layout()"
+    },
+    {
+     "id": 253234,
+     "text": "fig.savefig(out_png, dpi=120)"
+    },
+    {
+     "id": 253235,
+     "text": "plt.close(fig)"
+    },
+    {
+     "id": 253236,
+     "text": "return out_png"
+    }
+   ],
+   "first": "self",
+   "rann": "str",
+   "src": {
+    "name": "token_stat_graph",
+    "h": "a3bc5b0cc60f8275"
+   }
+  },
+  {
+   "id": 255,
+   "x": 4387.578892478102,
+   "y": 233.71505864511022,
+   "t": "view",
+   "name": "goruntule255",
+   "w": 421.25751173746266,
+   "h": 377.35358075300877
+  },
+  {
+   "id": 262,
+   "x": 5803.0417992944895,
+   "y": 3361.3054068608308,
+   "t": "view",
+   "name": "goruntule262"
+  },
+  {
+   "id": 285000,
+   "x": 4398.2895446488,
+   "y": -212.26837505251137,
+   "t": "view",
+   "name": "goruntule2",
+   "w": 421.25751173746266,
+   "h": 377.35358075300877
+  }
+ ],
+ "conns": [
+  {
+   "id": 235,
+   "from": "233|o",
+   "to": "182001|i:182002"
+  },
+  {
+   "id": 257,
+   "from": "253194|r",
+   "to": "255|v"
+  },
+  {
+   "id": 266,
+   "from": "182001|p:182017",
+   "to": "262|v"
+  },
+  {
+   "id": 287,
+   "from": "253202|r",
+   "to": "285000|v"
+  }
+ ],
+ "nid": 290,
+ "view": {
+  "k": 0.6640233672765271,
+  "x": -2176.4364396142655,
+  "y": 349.54429837268935
+ },
+ "ts": 1798833639938.0,
+ "groups": [
+  {
+   "id": 196,
+   "name": "Grup 1",
+   "desc": "",
+   "color": "#e8553d",
+   "ids": [
+    182188,
+    182201,
+    182181
+   ]
+  }
+ ],
+ "dirs": [
+  "dimag"
+ ],
+ "files": [
+  "kodsuz_tasarim.py"
+ ]
+}

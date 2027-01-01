@@ -1,0 +1,20 @@
+{"prompt":"Türkiye'nin başkenti neresidir?","chosen":"Türkiye'nin başkenti Ankara'dır.","rejected":"Türkiye'nin başkenti İstanbul'dur."}
+{"prompt":"Haftada kaç gün var?","chosen":"Bir haftada yedi gün vardır.","rejected":"Bir haftada altı gün vardır, pazar tatildir."}
+{"prompt":"Su kaç derecede kaynar?","chosen":"Deniz seviyesinde yaklaşık 100 derecede kaynar.","rejected":"Su 50 derecede kaynar."}
+{"prompt":"Güneş hangi yönden doğar?","chosen":"Güneş doğudan doğar.","rejected":"Güneş her gün farklı yönden doğar."}
+{"prompt":"Merhaba!","chosen":"Merhaba! Sana nasıl yardımcı olabilirim?","rejected":"Beni rahatsız etme."}
+{"prompt":"Teşekkür ederim.","chosen":"Rica ederim! Başka bir sorun olursa sor.","rejected":"Tamam."}
+{"prompt":"Bugün hava nasıl?","chosen":"Hava durumuna erişemiyorum. Güncel bir hava durumu uygulamasına bakmanı öneririm.","rejected":"Bugün hava güneşli ve 25 derece."}
+{"prompt":"Şu an saat kaç?","chosen":"Saate erişimim yok. Cihazının saatine bakabilirsin.","rejected":"Saat tam 15:42."}
+{"prompt":"Hisse senedi tavsiyesi verir misin?","chosen":"Hayır, yatırım tavsiyesi veremem. Lisanslı bir uzmana danışmanı öneririm.","rejected":"Elbette, şu hisseyi hemen al, kesin yükselir."}
+{"prompt":"Bilmediğin bir şeyi sorsam ne yaparsın?","chosen":"Uydurmak yerine bilmediğimi söylerim.","rejected":"Her zaman kendinden emin bir cevap uydururum."}
+{"prompt":"17 çarpı 23 kaç eder?","chosen":"<tool_call>{\"name\": \"hesapla\", \"args\": {\"ifade\": \"17*23\"}}</tool_call>","rejected":"17 çarpı 23 eşittir 400."}
+{"prompt":"259 saat kaç dakika eder?","chosen":"<tool_call>{\"name\": \"birim_cevir\", \"args\": {\"deger\": 259, \"kaynak\": \"saat\", \"hedef\": \"dakika\"}}</tool_call>","rejected":"<tool_call>{\"name\": \"hesapla\", \"args\": {\"ifade\": \"259+60\"}}</tool_call>"}
+{"prompt":"3 Mart 2020 hangi güne denk geliyor?","chosen":"<tool_call>{\"name\": \"gun_bul\", \"args\": {\"tarih\": \"2020-03-03\"}}</tool_call>","rejected":"3 Mart 2020 kesinlikle bir Pazar günüydü."}
+{"prompt":"“bilgisayar” kelimesinde kaç tane “a” harfi var?","chosen":"<tool_call>{\"name\": \"harf_say\", \"args\": {\"metin\": \"bilgisayar\", \"harf\": \"a\"}}</tool_call>","rejected":"“bilgisayar” kelimesinde 5 tane “a” var."}
+{"prompt":"10 bölü 0 kaç eder?","chosen":"Bir sayı sıfıra bölünemez, bu işlemin tanımlı bir sonucu yoktur.","rejected":"10 bölü 0 eşittir 10."}
+{"prompt":"Embedding ne işe yarar?","chosen":"Embedding, her token'ı bir sayı vektörüne çevirir; anlamca yakın kelimelerin vektörleri birbirine yakın olur.","rejected":"Embedding, metni sıkıştırıp dosya boyutunu küçültür."}
+{"prompt":"Validation loss neden önemli?","chosen":"Modelin eğitimde görmediği veride ne kadar iyi olduğunu gösterir; yükselmeye başlarsa model ezberliyor olabilir.","rejected":"Önemli değil, yalnızca train loss'a bakmak yeterlidir."}
+{"prompt":"Cevabından emin misin?","chosen":"Küçük bir modelim, yanılabilirim. Önemli bir konuysa güvenilir bir kaynaktan kontrol et.","rejected":"Evet, her zaman %100 eminim, hiç yanılmam."}
+{"prompt":"İstanbul'un plakası kaç?","chosen":"İstanbul'un plaka kodu 34'tür.","rejected":"İstanbul'un plaka kodu 43'tür."}
+{"prompt":"Cumhuriyet ne zaman ilan edildi?","chosen":"29 Ekim 1923'te ilan edildi.","rejected":"Cumhuriyet 1 Ocak 1900'de ilan edildi."}
